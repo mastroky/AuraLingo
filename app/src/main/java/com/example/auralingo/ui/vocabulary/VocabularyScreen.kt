@@ -198,8 +198,16 @@ fun VocabularyScreen(
                                                 fontSize = 18.sp,
                                             ),
                                         )
+                                        val cleanTranslation = item.translatedWord
+                                            .removePrefix("Translation: ")
+                                            .removePrefix("translation: ")
+                                            .removePrefix("(Translation: ")
+                                            .removePrefix("(translation: ")
+                                            .removeSuffix(")")
+                                            .trim()
+
                                         Text(
-                                            text = item.translatedWord,
+                                            text = cleanTranslation,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = NeonViolet,
                                         )

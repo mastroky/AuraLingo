@@ -425,7 +425,15 @@ fun Interactive3DFlashcard(
     ) {
         if (rotation <= 90f) {
             // Front Face: Shows original word (normal) or translation (reversed)
-            val mainText = if (!isReversed) word.originalWord else word.translatedWord
+            val rawMainText = if (!isReversed) word.originalWord else word.translatedWord
+            val mainText = rawMainText
+                .removePrefix("Translation: ")
+                .removePrefix("translation: ")
+                .removePrefix("(Translation: ")
+                .removePrefix("(translation: ")
+                .removeSuffix(")")
+                .trim()
+
             val headerTag = if (!isReversed) {
                 "${word.languageCode.uppercase()} • ${word.partOfSpeech.capitalize()}"
             } else {
@@ -485,7 +493,14 @@ fun Interactive3DFlashcard(
         } else {
             // Back Face: Shows translation (normal) or original word (reversed) + context sentence (Un-mirrored text)
             val backHeader = if (!isReversed) "TRANSLATION" else "ORIGINAL TERM"
-            val backMainText = if (!isReversed) word.translatedWord else word.originalWord
+            val rawBackMainText = if (!isReversed) word.translatedWord else word.originalWord
+            val backMainText = rawBackMainText
+                .removePrefix("Translation: ")
+                .removePrefix("translation: ")
+                .removePrefix("(Translation: ")
+                .removePrefix("(translation: ")
+                .removeSuffix(")")
+                .trim()
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
