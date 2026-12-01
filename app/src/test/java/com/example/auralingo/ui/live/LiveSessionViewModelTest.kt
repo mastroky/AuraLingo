@@ -1,0 +1,182 @@
+package com.example.auralingo.ui.live
+
+import android.app.Application
+import android.os.Looper
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.example.auralingo.data.auth.AuthDatabase
+import com.example.auralingo.data.auth.AuthRepository
+import com.example.auralingo.data.auth.SessionManager
+import com.example.auralingo.data.local.UserDatabaseManager
+import com.example.auralingo.data.repository.TranslationRepository
+import com.example.auralingo.data.repository.VocabularyRepository
+import com.example.auralingo.ui.speech.SpeechViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Test di unità per LiveSessionViewModel e SpeechViewModel che verificano il timbro lingua per segmento e il salvataggio traduzione pulito.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE)
+class LiveSessionViewModelTest {
+
+    private lateinit var application: Application
+    private lateinit var authDatabase: AuthDatabase
+    private lateinit var authRepository: AuthRepository
+    private lateinit var sessionManager: SessionManager
+    private lateinit var vocabularyRepository: VocabularyRepository
+    private lateinit var translationRepository: TranslationRepository
+    private lateinit var speechViewModel: SpeechViewModel
+    private lateinit var liveSessionViewModel: LiveSessionViewModel
+    private val testDispatcher: TestDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        application = ApplicationProvider.getApplicationContext()
+        sessionManager = SessionManager.getInstance(application)
+
+        authDatabase = Room.inMemoryDatabaseBuilder(application, AuthDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+
+        authRepository = AuthRepository(
+            userDao = authDatabase.userDao(),
+            sessionManager = sessionManager,
+            userDatabaseManager = UserDatabaseManager.getInstance(),
+        )
+
+        vocabularyRepository = VocabularyRepository(application, sessionManager)
+        translationRepository = TranslationRepository.getInstance()
+
+        runBlocking {
+            sessionManager.clearSession()
+            UserDatabaseManager.getInstance().closeAll()
+            // Registra e connette un utente per il test
+            authRepository.registerUser("TestUser", "user_${System.currentTimeMillis()}@example.com", "password123", "en")
+        }
+
+        speechViewModel = SpeechViewModel(application)
+        liveSessionViewModel = LiveSessionViewModel(
+            application = application,
+            vocabularyRepository = vocabularyRepository,
+            authRepository = authRepository,
+            sessionManager = sessionManager,
+            translationRepository = translationRepository,
+        )
+    }
+
+    @After
+    fun tearDown() {
+        authDatabase.close()
+        Dispatchers.resetMain()
+        runBlocking {
+            sessionManager.clearSession()
+            UserDatabaseManager.getInstance().closeAll()
+        }
+    }
+
+    private fun drainLooper() {
+        shadowOf(Looper.getMainLooper()).idle()
+        testDispatcher.scheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun testPerSegmentSourceLanguageTagging() = runBlocking {
+        // 1. Imposta lingua in Spagnolo ("es-ES") e simula risultato finale
+        speechViewModel.setLanguage("es-ES")
+        val listenerField = SpeechViewModel::class.java.getDeclaredField("speechRecognizerManager")
+        listenerField.isAccessible = true
+        val speechManager = listenerField.get(speechViewModel)
+        val listenerProp = speechManager::class.java.getDeclaredField("listener")
+        listenerProp.isAccessible = true
+        val listener = listenerProp.get(speechManager) as com.example.auralingo.ui.speech.SpeechRecognitionListener
+
+        listener.onFinalResult("Hola amigos, ¿cómo están?")
+        drainLooper()
+
+        val stateSpanish = speechViewModel.uiState.value
+        assertEquals(1, stateSpanish.segments.size)
+        assertEquals("es", stateSpanish.segments[0].languageCode)
+
+        // 2. Cambia lingua del selettore in Tedesco ("de-DE") e simula secondo segmento
+        speechViewModel.setLanguage("de-DE")
+        listener.onFinalResult("Guten Tag meine Freunde.")
+        drainLooper()
+
+        val stateGerman = speechViewModel.uiState.value
+        assertEquals(2, stateGerman.segments.size)
+        assertEquals("es", stateGerman.segments[0].languageCode)
+        assertEquals("de", stateGerman.segments[1].languageCode)
+
+        // 3. Seleziona una parola dal PRIMO segmento (Spagnolo)
+        val segment1 = stateGerman.segments[0]
+        liveSessionViewModel.onWordSelected("Hola", segment1.text, segment1.languageCode)
+        drainLooper()
+
+        // 4. Verifica che la lingua sorgente nella ricerca sia "es" (dal segmento 1, non dal selettore "de")
+        val lookupState = liveSessionViewModel.lookupState.value
+        assertEquals("Hola", lookupState.selectedWord)
+        assertEquals("es", lookupState.sourceLanguageCode)
+        assertEquals("en", lookupState.targetLanguageCode)
+    }
+
+    @Test
+    fun testSavingWordPersistsCleanTranslationString() = runBlocking {
+        // 1. Seleziona parola
+        liveSessionViewModel.onWordSelected("casa", "Esta es una casa grande", "es")
+        drainLooper()
+
+        // 2. Simula testo traduzione contenente il prefisso "Translation: house"
+        liveSessionViewModel.onTranslationChanged("Translation: house")
+
+        // 3. Salva nel vocabolario
+        liveSessionViewModel.saveWordToVocabulary("Lecture")
+
+        var retries = 0
+        while (liveSessionViewModel.lookupState.value.isSaving && retries < 50) {
+            delay(50)
+            shadowOf(Looper.getMainLooper()).idle()
+            retries++
+        }
+        drainLooper()
+
+        // 4. Recupera la parola salvata da VocabularyRepository
+        var savedWords = vocabularyRepository.allWords.first()
+        retries = 0
+        while (savedWords.isEmpty() && retries < 50) {
+            delay(50)
+            shadowOf(Looper.getMainLooper()).idle()
+            savedWords = vocabularyRepository.allWords.first()
+            retries++
+        }
+
+        assertNotNull(savedWords)
+        assertTrue(savedWords.isNotEmpty())
+
+        val savedWord = savedWords.find { it.originalWord == "casa" }
+        assertNotNull(savedWord)
+        // Verifica che la traduzione salvata sia solo la stringa pulita "house" senza prefissi
+        assertEquals("house", savedWord!!.translatedWord)
+    }
+}
