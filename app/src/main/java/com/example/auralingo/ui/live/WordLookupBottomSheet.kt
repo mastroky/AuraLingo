@@ -1,5 +1,6 @@
 package com.example.auralingo.ui.live
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import com.example.auralingo.data.repository.TranslationState
 import com.example.auralingo.ui.components.PartOfSpeechDropdownSelector
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
+import com.example.auralingo.ui.theme.GlowCyan
 import com.example.auralingo.ui.theme.NeonPink
 import com.example.auralingo.ui.theme.NeonViolet
 import com.example.auralingo.ui.theme.SlateVioletSurface
@@ -43,8 +46,8 @@ import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
 
 /**
- * Modal Bottom Sheet that opens when a word is tapped in the live transcription.
- * Displays the selected word, real-time ML Kit translation, editable translation field, context sentence, part of speech selector, and save action button.
+ * Modal Bottom Sheet che si apre al tocco di una parola nella trascrizione live.
+ * Mostra la parola selezionata, il badge della lingua di origine timbrata, la traduzione ML Kit in tempo reale, il campo traduzione modificabile e l'azione di salvataggio.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,6 +56,8 @@ fun WordLookupBottomSheet(
     editableTranslation: String,
     contextSentence: String,
     partOfSpeech: String,
+    sourceLanguageCode: String = "es",
+    targetLanguageCode: String = "en",
     translationState: TranslationState,
     isSaving: Boolean,
     onTranslationChanged: (String) -> Unit,
@@ -74,17 +79,40 @@ fun WordLookupBottomSheet(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Header label
-            Text(
-                text = "SELECTED TERM",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                ),
-                color = NeonViolet,
-            )
+            // Intestazione con etichetta e badge della coppia linguistica
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "SELECTED TERM",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                    ),
+                    color = NeonViolet,
+                )
 
-            // Selected word display
+                // Badge della lingua di origine timbrata sul segmento -> lingua madre target
+                Surface(
+                    color = SlateVioletSurface,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, CardBorder),
+                ) {
+                    Text(
+                        text = "${sourceLanguageCode.uppercase()} → ${targetLanguageCode.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = GlowCyan,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            // Visualizzazione della parola selezionata
             Text(
                 text = selectedWord,
                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -93,7 +121,7 @@ fun WordLookupBottomSheet(
                 ),
             )
 
-            // Translation status indicator / description
+            // Indicatore di stato della traduzione ML Kit
             when (translationState) {
                 is TranslationState.Loading -> {
                     Row(
@@ -121,11 +149,11 @@ fun WordLookupBottomSheet(
                     )
                 }
                 is TranslationState.Success -> {
-                    // Ready
+                    // Traduzione pronta
                 }
             }
 
-            // Editable translation field
+            // Campo di testo per la traduzione modificabile
             OutlinedTextField(
                 value = editableTranslation,
                 onValueChange = onTranslationChanged,
@@ -143,7 +171,7 @@ fun WordLookupBottomSheet(
                 singleLine = true,
             )
 
-            // Standardized Part of Speech Dropdown Selector
+            // Selettore della categoria grammaticale
             PartOfSpeechDropdownSelector(
                 selectedKey = partOfSpeech,
                 onSelected = onPartOfSpeechChanged,
@@ -151,7 +179,7 @@ fun WordLookupBottomSheet(
                 label = "Category / Part of Speech",
             )
 
-            // Context label
+            // Etichetta e frase di contesto
             Text(
                 text = "SURROUNDING CONTEXT",
                 style = MaterialTheme.typography.labelMedium.copy(
@@ -161,7 +189,6 @@ fun WordLookupBottomSheet(
                 color = TextSecondary,
             )
 
-            // Surrounding sentence context card
             Card(
                 colors = CardDefaults.cardColors(containerColor = CardElevated),
                 shape = RoundedCornerShape(12.dp),
@@ -179,7 +206,7 @@ fun WordLookupBottomSheet(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Save to Vocabulary action button
+            // Pulsante di salvataggio nel vocabolario
             Button(
                 onClick = onSaveToVocabulary,
                 enabled = !isSaving && editableTranslation.isNotBlank(),

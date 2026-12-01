@@ -34,19 +34,26 @@ class SpeechViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             override fun onFinalResult(finalText: String) {
-                // Formatta e accumula la frase finale come nuovo paragrafo con iniziale maiuscola
+                // Formatta e accumula la frase finale come nuovo segmento con lingua timbrata
                 val formattedPhrase = finalText.trim().replaceFirstChar {
                     if (it.isLowerCase()) it.titlecase() else it.toString()
                 }
                 if (formattedPhrase.isEmpty()) return
 
                 _uiState.update { state ->
-                    val updatedAcc = if (state.accumulatedText.isBlank()) {
-                        formattedPhrase
-                    } else {
-                        "${state.accumulatedText}\n\n$formattedPhrase"
-                    }
-                    state.copy(accumulatedText = updatedAcc, partialText = "")
+                    val currentLangCode = state.selectedLanguageTag.substringBefore("-").lowercase()
+                    val newSegment = TranscriptSegment(
+                        text = formattedPhrase,
+                        languageCode = currentLangCode,
+                    )
+                    val updatedSegments = state.segments + newSegment
+                    val updatedAcc = updatedSegments.joinToString("\n\n") { it.text }
+
+                    state.copy(
+                        segments = updatedSegments,
+                        accumulatedText = updatedAcc,
+                        partialText = "",
+                    )
                 }
             }
 
@@ -97,10 +104,10 @@ class SpeechViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Pulisce la trascrizione accumulata finora.
+     * Pulisce la trascrizione accumulata finora e l'elenco dei segmenti.
      */
     fun clearTranscript() {
-        _uiState.update { it.copy(accumulatedText = "", partialText = "") }
+        _uiState.update { it.copy(accumulatedText = "", partialText = "", segments = emptyList()) }
     }
 
     /**

@@ -44,7 +44,7 @@ import com.example.auralingo.ui.theme.TextPrimary
 import kotlinx.coroutines.delay
 
 /**
- * Main live session screen integrating neural speech transcription and the interactive word lookup bottom sheet.
+ * Schermata di sessione live che integra la trascrizione vocale neurale e il bottom sheet di ricerca parola.
  */
 @Composable
 fun LiveSessionScreen(
@@ -54,7 +54,7 @@ fun LiveSessionScreen(
     val lookupState by liveSessionViewModel.lookupState.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Main transcription screen
+        // Schermata principale di trascrizione
         TranscriptionScreen(
             viewModel = speechViewModel,
             onWordClick = { word, sentence, languageCode ->
@@ -62,7 +62,7 @@ fun LiveSessionScreen(
             },
         )
 
-        // Custom Cyber-Violet success notification banner
+        // Banner di notifica successo salvataggio
         lookupState.saveSuccessMessage?.let { message ->
             SaveSuccessNotificationBanner(
                 message = message,
@@ -73,13 +73,15 @@ fun LiveSessionScreen(
             )
         }
 
-        // Word lookup bottom sheet when a word is tapped
+        // Bottom sheet per la ricerca parola al tocco
         if (lookupState.isBottomSheetVisible && (lookupState.selectedWord != null)) {
             WordLookupBottomSheet(
                 selectedWord = lookupState.selectedWord!!,
                 editableTranslation = lookupState.editableTranslation,
                 contextSentence = lookupState.contextSentence,
                 partOfSpeech = lookupState.partOfSpeech,
+                sourceLanguageCode = lookupState.sourceLanguageCode,
+                targetLanguageCode = lookupState.targetLanguageCode,
                 translationState = lookupState.translationState,
                 isSaving = lookupState.isSaving,
                 onTranslationChanged = { liveSessionViewModel.onTranslationChanged(it) },
@@ -94,7 +96,7 @@ fun LiveSessionScreen(
 }
 
 /**
- * Custom notification banner with Cyber-Violet styling for save confirmations.
+ * Banner personalizzato di notifica con stile Cyber-Violet per la conferma di salvataggio.
  */
 @Composable
 fun SaveSuccessNotificationBanner(
@@ -102,7 +104,6 @@ fun SaveSuccessNotificationBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Auto-dismiss after 2.5 seconds
     LaunchedEffect(message) {
         delay(2500)
         onDismiss()
@@ -149,7 +150,7 @@ fun SaveSuccessNotificationBanner(
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                     ),
                     modifier = Modifier.weight(1f),

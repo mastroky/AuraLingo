@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * UI state for the interactive word lookup bottom sheet with real-time ML Kit translation support.
+ * Stato dell'interfaccia utente per il bottom sheet di ricerca parola e traduzione in tempo reale.
  */
 data class WordLookupUiState(
     val selectedWord: String? = null,
@@ -34,25 +34,26 @@ data class WordLookupUiState(
 )
 
 /**
- * ViewModel managing real-time ML Kit translation, word lookup, heuristics, and Room persistence.
+ * ViewModel che gestisce la traduzione ML Kit on-device, la ricerca parole, la lingua timbrata sul segmento e il salvataggio in Room.
  */
-class LiveSessionViewModel(application: Application) : AndroidViewModel(application) {
+class LiveSessionViewModel(
+    application: Application,
+    private val vocabularyRepository: VocabularyRepository,
+    private val authRepository: AuthRepository,
+    private val sessionManager: SessionManager,
+    private val translationRepository: TranslationRepository,
+) : AndroidViewModel(application) {
 
-    private val repository: VocabularyRepository by lazy {
-        VocabularyRepository(application)
-    }
-
-    private val authRepository: AuthRepository by lazy {
-        AuthRepository.getInstance(application)
-    }
-
-    private val sessionManager: SessionManager by lazy {
-        SessionManager.getInstance(application)
-    }
-
-    private val translationRepository: TranslationRepository by lazy {
-        TranslationRepository.getInstance()
-    }
+    /**
+     * Costruttore secondario per la compatibilità con AndroidViewModelFactory predefinito.
+     */
+    constructor(application: Application) : this(
+        application = application,
+        vocabularyRepository = VocabularyRepository(application),
+        authRepository = AuthRepository.getInstance(application),
+        sessionManager = SessionManager.getInstance(application),
+        translationRepository = TranslationRepository.getInstance(),
+    )
 
     private val _lookupState = MutableStateFlow(WordLookupUiState())
     val lookupState: StateFlow<WordLookupUiState> = _lookupState.asStateFlow()
@@ -62,7 +63,7 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
     private var translationJob: Job? = null
 
     init {
-        // Observe active user profile for native target language code
+        // Osserva il profilo dell'utente attivo per impostare la lingua madre come target di traduzione
         viewModelScope.launch {
             authRepository.getCurrentUserFlow().collect { profile ->
                 val nativeLang = profile?.nativeLanguageCode?.ifBlank { "en" } ?: "en"
@@ -70,7 +71,7 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
             }
         }
 
-        // Observe session user ID changes to clear lookup state
+        // Osserva i cambi di sessione per resettare lo stato della ricerca
         viewModelScope.launch {
             sessionManager.currentUserId.collect { _ ->
                 dismissBottomSheet()
@@ -80,7 +81,7 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Handles word selection from transcript: cancels any in-flight translation job, triggers ML Kit translation flow, and opens bottom sheet.
+     * Gestisce la selezione di una parola dalla trascrizione live, utilizzando il codice lingua timbrato sul segmento specifico.
      */
     fun onWordSelected(word: String, contextSentence: String, languageCode: String = "es") {
         translationJob?.cancel()
@@ -106,33 +107,32 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
         translationJob = viewModelScope.launch {
             translationRepository.translate(word, normalizedSrc, normalizedTgt).collect { state ->
                 _lookupState.update { current ->
+                    val cleanText = if (state is TranslationState.Success) {
+                        cleanTranslationString(state.translatedText)
+                    } else current.translatedWord
+
+                    val newEditable = if (state is TranslationState.Success && current.editableTranslation.isBlank()) {
+                        cleanText
+                    } else current.editableTranslation
+
                     current.copy(
                         translationState = state,
-                        translatedWord = if (state is TranslationState.Success) state.translatedText else current.translatedWord,
-                        editableTranslation = if (state is TranslationState.Success && current.editableTranslation.isBlank()) state.translatedText else current.editableTranslation,
+                        translatedWord = cleanText,
+                        editableTranslation = newEditable,
                     )
                 }
             }
         }
     }
 
-    /**
-     * Updates editable translation text when user makes manual tweaks.
-     */
     fun onTranslationChanged(newText: String) {
         _lookupState.update { it.copy(editableTranslation = newText) }
     }
 
-    /**
-     * Updates the part of speech category based on user selection in the bottom sheet dropdown.
-     */
     fun updatePartOfSpeech(newPos: String) {
         _lookupState.update { it.copy(partOfSpeech = newPos) }
     }
 
-    /**
-     * Dismisses the word lookup bottom sheet and cancels any active translation.
-     */
     fun dismissBottomSheet() {
         translationJob?.cancel()
         _lookupState.update {
@@ -149,12 +149,13 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Persists the selected word, editable translation, context, and part of speech to the Room database.
+     * Salva la parola con la traduzione pulita (senza prefissi "Translation: ") nel database Room dell'utente.
      */
     fun saveWordToVocabulary(categoryTag: String = "Lecture") {
         val currentState = _lookupState.value
         val word = currentState.selectedWord ?: return
-        val translation = currentState.editableTranslation.ifBlank { currentState.translatedWord.ifBlank { word } }
+        val rawTranslation = currentState.editableTranslation.ifBlank { currentState.translatedWord.ifBlank { word } }
+        val cleanTranslation = cleanTranslationString(rawTranslation)
         val sentence = currentState.contextSentence
         val langCode = currentState.sourceLanguageCode
         val pos = currentState.partOfSpeech
@@ -165,14 +166,14 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
             try {
                 val vocabularyWord = VocabularyWord(
                     originalWord = word,
-                    translatedWord = translation,
+                    translatedWord = cleanTranslation,
                     contextSentence = sentence,
                     categoryTag = resolvedCategoryTag,
                     languageCode = langCode,
                     partOfSpeech = pos,
                     timestamp = System.currentTimeMillis(),
                 )
-                repository.insertWord(vocabularyWord)
+                vocabularyRepository.insertWord(vocabularyWord)
                 _lookupState.update {
                     it.copy(
                         isSaving = false,
@@ -186,16 +187,20 @@ class LiveSessionViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    /**
-     * Clears active success messages.
-     */
     fun clearMessage() {
         _lookupState.update { it.copy(saveSuccessMessage = null) }
     }
 
-    /**
-     * Lightweight heuristic guessing mechanism for part of speech categorization.
-     */
+    private fun cleanTranslationString(text: String): String {
+        return text
+            .removePrefix("Translation: ")
+            .removePrefix("translation: ")
+            .removePrefix("(Translation: ")
+            .removePrefix("(translation: ")
+            .removeSuffix(")")
+            .trim()
+    }
+
     private fun guessPartOfSpeech(word: String): String {
         val trimmed = word.trim()
         if (trimmed.contains(" ")) return "phrase"
