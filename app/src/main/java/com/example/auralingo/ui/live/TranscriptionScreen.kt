@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auralingo.ui.components.LanguageDropdownSelector
 import com.example.auralingo.ui.speech.SpeechViewModel
+import com.example.auralingo.ui.speech.TranscriptSegment
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.GlowCyan
@@ -85,7 +86,7 @@ import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
 
 /**
- * Data model for transcription language options.
+ * Modello dati per le opzioni della lingua di trascrizione.
  */
 data class LanguageOption(
     val tag: String,
@@ -94,7 +95,7 @@ data class LanguageOption(
 )
 
 /**
- * Supported transcription languages: Spanish (default), English, Italian, French, German.
+ * Lingue di trascrizione supportate: Spagnolo (default), Inglese, Italiano, Francese, Tedesco.
  */
 val SupportedLanguages = listOf(
     LanguageOption("es-ES", "Español", "🇪🇸"),
@@ -105,7 +106,7 @@ val SupportedLanguages = listOf(
 )
 
 /**
- * Full real-time speech transcription screen for AuraLingo following Cyber-Violet dark theme and MVVM.
+ * Schermata principale di trascrizione vocale in tempo reale per AuraLingo.
  */
 @Composable
 fun TranscriptionScreen(
@@ -116,13 +117,11 @@ fun TranscriptionScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
-    // Retrieve active language option matching SpeechViewModel's selectedLanguageTag
     val selectedLanguage = SupportedLanguages.find { it.tag.equals(uiState.selectedLanguageTag, ignoreCase = true) }
         ?: SupportedLanguages.first()
 
-    var showClearDialog by remember { mutableStateOf(value = false) }
+    var showClearDialog by remember { mutableStateOf(false) }
 
-    // Launcher for requesting audio recording permission
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { isGranted ->
@@ -132,7 +131,6 @@ fun TranscriptionScreen(
         }
     }
 
-    // Initial check for audio recording permission
     LaunchedEffect(Unit) {
         val hasPermission = ContextCompat.checkSelfPermission(
             context,
@@ -141,12 +139,10 @@ fun TranscriptionScreen(
         viewModel.onPermissionResult(hasPermission)
     }
 
-    // Automatically scroll down to the bottom of the transcript upon new text updates
-    LaunchedEffect(uiState.accumulatedText, uiState.partialText) {
+    LaunchedEffect(uiState.accumulatedText, uiState.partialText, uiState.segments) {
         scrollState.animateScrollTo(scrollState.maxValue)
     }
 
-    // Confirmation dialog for clearing transcript
     if (showClearDialog) {
         ClearConfirmationDialog(
             onConfirm = {
@@ -164,7 +160,6 @@ fun TranscriptionScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        // Header with title, logo, and language selector
         Column(modifier = Modifier.fillMaxWidth()) {
             LanguageSelectorBar(
                 selectedLanguage = selectedLanguage,
@@ -176,14 +171,12 @@ fun TranscriptionScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Listening status indicator card and audio wave visualizer
             PulsingStatusIndicatorCard(
                 isListening = uiState.isListening,
                 selectedLanguage = selectedLanguage,
             )
         }
 
-        // Main transcript text container with interactive word tapping
         TranscriptContainer(
             modifier = Modifier
                 .fillMaxWidth()
@@ -191,14 +184,15 @@ fun TranscriptionScreen(
                 .padding(vertical = 12.dp),
             accumulatedText = uiState.accumulatedText,
             partialText = uiState.partialText,
+            segments = uiState.segments,
+            fallbackLanguageCode = selectedLanguage.tag,
             scrollState = scrollState,
             onClearClick = { showClearDialog = true },
-            onWordClick = { word, sentence ->
-                onWordClick(word, sentence, selectedLanguage.tag)
+            onWordClick = { word, sentence, langCode ->
+                onWordClick(word, sentence, langCode)
             },
         )
 
-        // Error notification banner if any
         uiState.error?.let { errorMessage ->
             ErrorBanner(
                 errorMessage = errorMessage,
@@ -206,7 +200,6 @@ fun TranscriptionScreen(
             )
         }
 
-        // Main recording control bar
         RecordingControlBar(
             isListening = uiState.isListening,
             onStartRecording = {
@@ -221,9 +214,6 @@ fun TranscriptionScreen(
     }
 }
 
-/**
- * Sub-Composable 1: Top bar with AuraLingo logo and compact language selector using LanguageDropdownSelector.
- */
 @Composable
 fun LanguageSelectorBar(
     selectedLanguage: LanguageOption,
@@ -235,7 +225,6 @@ fun LanguageSelectorBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Logo and Title
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -271,7 +260,6 @@ fun LanguageSelectorBar(
             }
         }
 
-        // Reusable Language Dropdown Component
         if (!isListening) {
             LanguageDropdownSelector(
                 selectedLanguageCode = selectedLanguage.tag.substringBefore("-").lowercase(),
@@ -283,7 +271,6 @@ fun LanguageSelectorBar(
                 label = "Language",
             )
         } else {
-            // Disabled state when listening
             Surface(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -309,9 +296,6 @@ fun LanguageSelectorBar(
     }
 }
 
-/**
- * Sub-Composable 2: Card showing active listening status and animated audio wave visualizer.
- */
 @Composable
 fun PulsingStatusIndicatorCard(
     isListening: Boolean,
@@ -341,7 +325,6 @@ fun PulsingStatusIndicatorCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Pulsing dot for active state
                     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
                     val pulseAlpha by infiniteTransition.animateFloat(
                         initialValue = 0.3f,
@@ -385,7 +368,6 @@ fun PulsingStatusIndicatorCard(
                 )
             }
 
-            // Dynamic moving audio waveform when listening is active
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -415,19 +397,21 @@ fun PulsingStatusIndicatorCard(
 }
 
 /**
- * Sub-Composable 3: Scrollable container for live transcription.
- * Renders accumulated words as individually tappable while preserving paragraph line breaks (\n\n) and partial streaming text.
+ * Contenitore scorrevole della trascrizione.
+ * Renderizza i segmenti trascritti e consente il tocco su ogni singola parola conservando la lingua di origine timbrata sul segmento.
  */
 @Composable
 fun TranscriptContainer(
     modifier: Modifier = Modifier,
     accumulatedText: String,
     partialText: String,
+    segments: List<TranscriptSegment> = emptyList(),
+    fallbackLanguageCode: String = "es",
     scrollState: androidx.compose.foundation.ScrollState,
     onClearClick: () -> Unit,
-    onWordClick: (word: String, contextSentence: String) -> Unit = { _, _ -> },
+    onWordClick: (word: String, contextSentence: String, languageCode: String) -> Unit = { _, _, _ -> },
 ) {
-    val isHasContent = accumulatedText.isNotEmpty() || partialText.isNotEmpty()
+    val isHasContent = segments.isNotEmpty() || accumulatedText.isNotEmpty() || partialText.isNotEmpty()
 
     Card(
         modifier = modifier
@@ -441,7 +425,6 @@ fun TranscriptContainer(
                 .fillMaxSize()
                 .padding(16.dp),
         ) {
-            // Header with title and clear button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -471,7 +454,6 @@ fun TranscriptContainer(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Scrollable text area
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -503,8 +485,51 @@ fun TranscriptContainer(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // Completed and accumulated paragraphs with tappable words
-                        if (accumulatedText.isNotEmpty()) {
+                        if (segments.isNotEmpty()) {
+                            // Renderizza ciascun segmento conservando il codice lingua timbrato al momento dell'acquisizione
+                            segments.forEach { segment ->
+                                val paragraphAnnotatedString = buildAnnotatedString {
+                                    val words = segment.text.split(Regex("\\s+"))
+                                    words.forEachIndexed { wIndex, word ->
+                                        if (word.isNotBlank()) {
+                                            pushStringAnnotation(tag = "WORD_TAG", annotation = word)
+                                            withStyle(
+                                                style = SpanStyle(
+                                                    color = TextPrimary,
+                                                    fontSize = 17.sp,
+                                                ),
+                                            ) {
+                                                append(word)
+                                            }
+                                            pop()
+                                            if (wIndex < words.size - 1) {
+                                                append(" ")
+                                            }
+                                        }
+                                    }
+                                }
+
+                                ClickableText(
+                                    text = paragraphAnnotatedString,
+                                    style = TextStyle(
+                                        color = TextPrimary,
+                                        fontSize = 17.sp,
+                                        lineHeight = 28.sp,
+                                    ),
+                                    onClick = { offset ->
+                                        paragraphAnnotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
+                                            .firstOrNull()?.let { annotation ->
+                                                val cleanedWord = annotation.item.trim { it.isLetterOrDigit().not() }
+                                                if (cleanedWord.isNotEmpty()) {
+                                                    val contextSentence = extractSurroundingSentence(segment.text, cleanedWord)
+                                                    onWordClick(cleanedWord, contextSentence, segment.languageCode)
+                                                }
+                                            }
+                                    },
+                                )
+                            }
+                        } else if (accumulatedText.isNotEmpty()) {
+                            // Modalità fallback per testo accumulato senza segmenti
                             val paragraphs = accumulatedText.split(Regex("\n+"))
                             val annotatedString = buildAnnotatedString {
                                 paragraphs.forEachIndexed { pIndex, paragraph ->
@@ -545,14 +570,13 @@ fun TranscriptContainer(
                                             val cleanedWord = annotation.item.trim { it.isLetterOrDigit().not() }
                                             if (cleanedWord.isNotEmpty()) {
                                                 val contextSentence = extractSurroundingSentence(accumulatedText, cleanedWord)
-                                                onWordClick(cleanedWord, contextSentence)
+                                                onWordClick(cleanedWord, contextSentence, fallbackLanguageCode)
                                             }
                                         }
                                 },
                             )
                         }
 
-                        // Partial streaming text in progress (highlighted in italic with neon cyan)
                         if (partialText.isNotEmpty()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -581,17 +605,11 @@ fun TranscriptContainer(
     }
 }
 
-/**
- * Extracts the surrounding sentence from the transcript containing the target word.
- */
 private fun extractSurroundingSentence(text: String, targetWord: String): String {
     val sentences = text.split(Regex("(?<=[.!?])\\s+"))
     return sentences.firstOrNull { it.contains(targetWord, ignoreCase = true) } ?: text
 }
 
-/**
- * Sub-Composable 4: Bottom control bar with primary start/stop recording button.
- */
 @Composable
 fun RecordingControlBar(
     isListening: Boolean,
@@ -628,9 +646,6 @@ fun RecordingControlBar(
     }
 }
 
-/**
- * Sub-Composable 5: Non-blocking error notification banner with dismiss button.
- */
 @Composable
 fun ErrorBanner(
     errorMessage: String,
@@ -678,9 +693,6 @@ fun ErrorBanner(
     }
 }
 
-/**
- * Confirmation dialog before clearing the accumulated transcript.
- */
 @Composable
 fun ClearConfirmationDialog(
     onConfirm: () -> Unit,
