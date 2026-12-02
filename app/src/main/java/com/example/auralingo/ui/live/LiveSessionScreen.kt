@@ -44,7 +44,7 @@ import com.example.auralingo.ui.theme.TextPrimary
 import kotlinx.coroutines.delay
 
 /**
- * Schermata di sessione live che integra la trascrizione vocale neurale e il bottom sheet di ricerca parola.
+ * Schermata di sessione live che integra la trascrizione vocale neurale e il bottom sheet di ricerca parola e traduzione contestuale.
  */
 @Composable
 fun LiveSessionScreen(
@@ -57,8 +57,8 @@ fun LiveSessionScreen(
         // Schermata principale di trascrizione
         TranscriptionScreen(
             viewModel = speechViewModel,
-            onWordClick = { word, sentence, languageCode ->
-                liveSessionViewModel.onWordSelected(word, sentence, languageCode)
+            onWordClick = { word, fullText, languageCode, wordIndexHint ->
+                liveSessionViewModel.onWordSelected(word, fullText, languageCode, wordIndexHint)
             },
         )
 
@@ -73,12 +73,14 @@ fun LiveSessionScreen(
             )
         }
 
-        // Bottom sheet per la ricerca parola al tocco
+        // Bottom sheet per la ricerca parola e traduzione contestuale
         if (lookupState.isBottomSheetVisible && (lookupState.selectedWord != null)) {
             WordLookupBottomSheet(
                 selectedWord = lookupState.selectedWord!!,
                 editableTranslation = lookupState.editableTranslation,
                 contextSentence = lookupState.contextSentence,
+                contextTranslation = lookupState.contextTranslation,
+                isContextTranslating = lookupState.isContextTranslating,
                 partOfSpeech = lookupState.partOfSpeech,
                 sourceLanguageCode = lookupState.sourceLanguageCode,
                 targetLanguageCode = lookupState.targetLanguageCode,
