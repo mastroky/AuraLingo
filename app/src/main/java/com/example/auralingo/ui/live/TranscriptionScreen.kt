@@ -41,9 +41,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,13 +70,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.auralingo.ui.components.LanguageDropdownSelector
 import com.example.auralingo.ui.speech.SpeechViewModel
 import com.example.auralingo.ui.speech.TranscriptSegment
 import com.example.auralingo.ui.theme.CardBorder
@@ -111,14 +117,24 @@ val SupportedLanguages = listOf(
 @Composable
 fun TranscriptionScreen(
     viewModel: SpeechViewModel = viewModel(),
+    liveSessionViewModel: LiveSessionViewModel = viewModel(),
     onWordClick: (word: String, fullText: String, languageCode: String, wordIndexHint: Int) -> Unit = { _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val selectedLangTag by liveSessionViewModel.selectedLanguage.collectAsStateWithLifecycle()
+    val availableLangs by liveSessionViewModel.availableTranscriptionLanguages.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
-    val selectedLanguage = SupportedLanguages.find { it.tag.equals(uiState.selectedLanguageTag, ignoreCase = true) }
+    val selectedLanguage = availableLangs.find { it.tag.equals(selectedLangTag, ignoreCase = true) }
+        ?: SupportedLanguages.find { it.tag.equals(selectedLangTag, ignoreCase = true) }
+        ?: availableLangs.firstOrNull()
         ?: SupportedLanguages.first()
+
+    // Sync speechViewModel language when liveSessionViewModel selectedLanguage changes
+    LaunchedEffect(selectedLangTag) {
+        viewModel.setLanguage(selectedLangTag)
+    }
 
     var showClearDialog by remember { mutableStateOf(false) }
 
@@ -163,7 +179,9 @@ fun TranscriptionScreen(
         Column(modifier = Modifier.fillMaxWidth()) {
             LanguageSelectorBar(
                 selectedLanguage = selectedLanguage,
+                availableLanguages = availableLangs,
                 onLanguageSelected = { lang ->
+                    liveSessionViewModel.onLanguageSelected(lang.tag)
                     viewModel.setLanguage(lang.tag)
                 },
                 isListening = uiState.isListening,
@@ -214,12 +232,16 @@ fun TranscriptionScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LanguageSelectorBar(
     selectedLanguage: LanguageOption,
+    availableLanguages: List<LanguageOption>,
     onLanguageSelected: (LanguageOption) -> Unit,
     isListening: Boolean,
 ) {
+    var expanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -261,15 +283,64 @@ fun LanguageSelectorBar(
         }
 
         if (!isListening) {
-            LanguageDropdownSelector(
-                selectedLanguageCode = selectedLanguage.tag.substringBefore("-").lowercase(),
-                onLanguageSelected = { code ->
-                    SupportedLanguages.find { it.tag.equals(code, ignoreCase = true) || it.tag.substringBefore("-").equals(code, ignoreCase = true) }
-                        ?.let { onLanguageSelected(it) }
-                },
+            ExposedDropdownMenuBox(
+                expanded = expanded,
+                onExpandedChange = { expanded = !expanded },
                 modifier = Modifier.width(170.dp),
-                label = "Language",
-            )
+            ) {
+                OutlinedTextField(
+                    value = "${selectedLanguage.flag} ${selectedLanguage.name}",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Language", color = TextSecondary, fontSize = 11.sp) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                    modifier = Modifier
+                        .menuAnchor()
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = NeonViolet,
+                        unfocusedBorderColor = CardBorder,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedContainerColor = SlateVioletSurface,
+                        unfocusedContainerColor = SlateVioletSurface,
+                    ),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    modifier = Modifier
+                        .background(SlateVioletSurface)
+                        .border(1.dp, CardBorder, RoundedCornerShape(8.dp)),
+                ) {
+                    availableLanguages.forEach { language ->
+                        val isSelected = language.tag.equals(selectedLanguage.tag, ignoreCase = true)
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "${language.flag}  ${language.name}",
+                                    color = if (isSelected) NeonViolet else TextPrimary,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            onClick = {
+                                onLanguageSelected(language)
+                                expanded = false
+                            },
+                        )
+                    }
+                }
+            }
         } else {
             Surface(
                 modifier = Modifier
@@ -398,27 +469,36 @@ fun PulsingStatusIndicatorCard(
 
 /**
  * Contenitore scorrevole della trascrizione.
- * Renderizza i segmenti trascritti e consente il tocco su ogni singola parola conservando la posizione esatta e il contesto della frase.
  */
 @Composable
 fun TranscriptContainer(
     modifier: Modifier = Modifier,
     accumulatedText: String,
     partialText: String,
-    segments: List<TranscriptSegment> = emptyList(),
-    fallbackLanguageCode: String = "es",
+    segments: List<TranscriptSegment>,
+    fallbackLanguageCode: String,
     scrollState: androidx.compose.foundation.ScrollState,
     onClearClick: () -> Unit,
-    onWordClick: (word: String, fullText: String, languageCode: String, wordIndexHint: Int) -> Unit = { _, _, _, _ -> },
+    onWordClick: (word: String, fullText: String, languageCode: String, wordIndexHint: Int) -> Unit,
 ) {
-    val isHasContent = segments.isNotEmpty() || accumulatedText.isNotEmpty() || partialText.isNotEmpty()
+    val fullCombinedText = remember(accumulatedText, partialText, segments) {
+        val accumulated = if (segments.isNotEmpty()) {
+            segments.joinToString("\n\n") { it.text }
+        } else {
+            accumulatedText
+        }
+        when {
+            accumulated.isEmpty() -> partialText
+            partialText.isEmpty() -> accumulated
+            else -> "$accumulated\n\n$partialText"
+        }.trim()
+    }
 
     Card(
         modifier = modifier
-            .border(1.dp, CardBorder, RoundedCornerShape(20.dp))
-            .shadow(8.dp, RoundedCornerShape(20.dp)),
-        colors = CardDefaults.cardColors(containerColor = CardElevated),
-        shape = RoundedCornerShape(20.dp),
+            .border(width = 1.dp, color = CardBorder, shape = RoundedCornerShape(16.dp)),
+        colors = CardDefaults.cardColors(containerColor = SlateVioletSurface),
+        shape = RoundedCornerShape(16.dp),
     ) {
         Column(
             modifier = Modifier
@@ -431,263 +511,214 @@ fun TranscriptContainer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Lecture Transcript (Tap any word for lookup)",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextSecondary,
+                    text = "LIVE TRANSCRIPT",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
                     ),
+                    color = NeonViolet,
                 )
 
-                IconButton(
-                    onClick = onClearClick,
-                    enabled = isHasContent,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Clear Transcript",
-                        tint = if (isHasContent) NeonPink else TextMuted.copy(alpha = 0.4f),
-                        modifier = Modifier.size(20.dp),
-                    )
+                if (fullCombinedText.isNotBlank()) {
+                    IconButton(
+                        onClick = onClearClick,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Clear Transcript",
+                            tint = TextMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .weight(1f)
                     .verticalScroll(scrollState),
             ) {
-                if (!isHasContent) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 40.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                if (fullCombinedText.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Mic,
-                            contentDescription = null,
-                            tint = TextMuted.copy(alpha = 0.4f),
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Real-time lecture transcription will appear here as soon as you start recording...",
-                            color = TextMuted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            text = "Tap 'Start Recording' to begin live speech transcription.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontStyle = FontStyle.Italic,
+                                color = TextMuted,
+                            ),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
                 } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (segments.isNotEmpty()) {
-                            segments.forEach { segment ->
-                                val paragraphAnnotatedString = buildAnnotatedString {
-                                    val words = segment.text.split(Regex("\\s+"))
-                                    words.forEachIndexed { wIndex, word ->
-                                        if (word.isNotBlank()) {
-                                            pushStringAnnotation(tag = "WORD_TAG", annotation = "$wIndex:$word")
-                                            withStyle(
-                                                style = SpanStyle(
-                                                    color = TextPrimary,
-                                                    fontSize = 17.sp,
-                                                ),
-                                            ) {
-                                                append(word)
-                                            }
-                                            pop()
-                                            if (wIndex < words.size - 1) {
-                                                append(" ")
-                                            }
-                                        }
-                                    }
-                                }
-
-                                ClickableText(
-                                    text = paragraphAnnotatedString,
-                                    style = TextStyle(
+                    val annotatedString = buildAnnotatedString {
+                        val words = fullCombinedText.split(Regex("\\s+"))
+                        words.forEachIndexed { index, word ->
+                            val cleanWord = word.trim()
+                            if (cleanWord.isNotEmpty()) {
+                                pushStringAnnotation(tag = "WORD_TAG", annotation = "$index:$cleanWord")
+                                withStyle(
+                                    style = SpanStyle(
                                         color = TextPrimary,
-                                        fontSize = 17.sp,
-                                        lineHeight = 28.sp,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Normal,
                                     ),
-                                    onClick = { offset ->
-                                        paragraphAnnotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
-                                            .firstOrNull()?.let { annotation ->
-                                                val parts = annotation.item.split(":", limit = 2)
-                                                val wordIndex = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                                                val rawWord = parts.getOrNull(1) ?: annotation.item
-                                                if (rawWord.isNotBlank()) {
-                                                    onWordClick(rawWord, segment.text, segment.languageCode, wordIndex)
-                                                }
-                                            }
-                                    },
-                                )
-                            }
-                        } else if (accumulatedText.isNotEmpty()) {
-                            val paragraphs = accumulatedText.split(Regex("\n+"))
-                            val annotatedString = buildAnnotatedString {
-                                paragraphs.forEachIndexed { pIndex, paragraph ->
-                                    val words = paragraph.split(Regex("\\s+"))
-                                    words.forEachIndexed { wIndex, word ->
-                                        if (word.isNotBlank()) {
-                                            pushStringAnnotation(tag = "WORD_TAG", annotation = "$wIndex:$word")
-                                            withStyle(
-                                                style = SpanStyle(
-                                                    color = TextPrimary,
-                                                    fontSize = 17.sp,
-                                                ),
-                                            ) {
-                                                append(word)
-                                            }
-                                            pop()
-                                            if (wIndex < words.size - 1) {
-                                                append(" ")
-                                            }
-                                        }
-                                    }
-                                    if (pIndex < paragraphs.size - 1) {
-                                        append("\n\n")
-                                    }
+                                ) {
+                                    append(cleanWord)
                                 }
-                            }
-
-                            ClickableText(
-                                text = annotatedString,
-                                style = TextStyle(
-                                    color = TextPrimary,
-                                    fontSize = 17.sp,
-                                    lineHeight = 28.sp,
-                                ),
-                                onClick = { offset ->
-                                    annotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
-                                        .firstOrNull()?.let { annotation ->
-                                            val parts = annotation.item.split(":", limit = 2)
-                                            val wordIndex = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                                            val rawWord = parts.getOrNull(1) ?: annotation.item
-                                            if (rawWord.isNotBlank()) {
-                                                onWordClick(rawWord, accumulatedText, fallbackLanguageCode, wordIndex)
-                                            }
-                                        }
-                                },
-                            )
-                        }
-
-                        if (partialText.isNotEmpty()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = partialText,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        color = GlowCyan,
-                                        fontStyle = FontStyle.Italic,
-                                        lineHeight = 28.sp,
-                                        fontSize = 17.sp,
-                                    ),
-                                )
-                                Text(
-                                    text = "▌",
-                                    color = NeonViolet,
-                                    fontSize = 16.sp,
-                                )
+                                pop()
+                                append(" ")
                             }
                         }
                     }
+
+                    ClickableText(
+                        text = annotatedString,
+                        style = TextStyle(
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            lineHeight = 26.sp,
+                        ),
+                        onClick = { offset ->
+                            annotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
+                                .firstOrNull()?.let { annotation ->
+                                    val parts = annotation.item.split(":", limit = 2)
+                                    val indexHint = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                                    val rawWord = parts.getOrNull(1) ?: ""
+                                    onWordClick(rawWord, fullCombinedText, fallbackLanguageCode, indexHint)
+                                }
+                        },
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-fun RecordingControlBar(
-    isListening: Boolean,
-    onStartRecording: () -> Unit,
-    onStopRecording: () -> Unit,
-) {
-    Button(
-        onClick = {
-            if (isListening) onStopRecording() else onStartRecording()
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .shadow(16.dp, RoundedCornerShape(16.dp), spotColor = if (isListening) NeonPink else NeonViolet),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (isListening) NeonPink else NeonViolet,
-            contentColor = TextPrimary,
-        ),
-    ) {
-        Icon(
-            imageVector = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = if (isListening) "Stop Recording" else "Start Recording",
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-            ),
-        )
-    }
-}
-
+/**
+ * Banner di errore.
+ */
 @Composable
 fun ErrorBanner(
     errorMessage: String,
     onDismiss: () -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = true,
-        enter = fadeIn(),
-        exit = fadeOut(),
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .shadow(8.dp, RoundedCornerShape(12.dp))
+            .border(1.dp, NeonPink, RoundedCornerShape(12.dp)),
+        color = CardElevated,
+        shape = RoundedCornerShape(12.dp),
     ) {
-        Surface(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp)
-                .border(1.dp, NeonPink, RoundedCornerShape(12.dp)),
-            color = CardElevated,
-            shape = RoundedCornerShape(12.dp),
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.Medium,
+                    color = TextPrimary,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(24.dp),
             ) {
-                Text(
-                    text = errorMessage,
-                    color = NeonPink,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f),
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Dismiss Error",
+                    tint = TextMuted,
+                    modifier = Modifier.size(16.dp),
                 )
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(28.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Dismiss error",
-                        tint = NeonPink,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
         }
     }
 }
 
+/**
+ * Barra di controllo della registrazione (Avvia / Interrompi).
+ */
+@Composable
+fun RecordingControlBar(
+    isListening: Boolean,
+    onLanguageSelected: (LanguageOption) -> Unit = {},
+    onStartRecording: () -> Unit,
+    onStopRecording: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!isListening) {
+            Button(
+                onClick = onStartRecording,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeonViolet),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = "Start Recording",
+                    tint = TextPrimary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Start Recording",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                    ),
+                )
+            }
+        } else {
+            Button(
+                onClick = onStopRecording,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Stop,
+                    contentDescription = "Stop Recording",
+                    tint = TextPrimary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Stop Recording",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Dialog di conferma per la pulizia del testo trascritto.
+ */
 @Composable
 fun ClearConfirmationDialog(
     onConfirm: () -> Unit,
@@ -697,27 +728,32 @@ fun ClearConfirmationDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Clear Transcript?",
-                color = TextPrimary,
-                fontWeight = FontWeight.Bold,
+                text = "Clear Transcript",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                ),
             )
         },
         text = {
             Text(
-                text = "This action will remove the entire transcribed text for this session.",
-                color = TextSecondary,
+                text = "Are you sure you want to clear the entire accumulated transcript?",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = TextSecondary,
+                ),
             )
         },
-        containerColor = SlateVioletSurface,
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = "Clear All", color = NeonPink, fontWeight = FontWeight.Bold)
+                Text(text = "Clear", color = NeonPink, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = TextSecondary)
+                Text(text = "Cancel", color = TextMuted)
             }
         },
+        containerColor = SlateVioletSurface,
+        shape = RoundedCornerShape(20.dp),
     )
 }

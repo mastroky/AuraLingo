@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Stato dell'interfaccia utente per il bottom sheet di ricerca parola e traduzione contestuale in tempo reale.
+ * UI state for the interactive word lookup bottom sheet with real-time ML Kit translation support.
  */
 data class WordLookupUiState(
     val selectedWord: String? = null,
@@ -37,8 +37,8 @@ data class WordLookupUiState(
 )
 
 /**
- * ViewModel che gestisce la traduzione singola parola + contesto di frase in parallelo via ML Kit,
- * la delimitazione del contesto e il salvataggio in Room.
+ * ViewModel managing real-time ML Kit translation, transcription language selection, native language exclusion,
+ * word lookup heuristics, and Room persistence.
  */
 class LiveSessionViewModel(
     application: Application,
@@ -49,7 +49,7 @@ class LiveSessionViewModel(
 ) : AndroidViewModel(application) {
 
     /**
-     * Costruttore secondario per la compatibilità con AndroidViewModelFactory predefinito.
+     * Secondary constructor for default AndroidViewModelFactory compatibility.
      */
     constructor(application: Application) : this(
         application = application,
@@ -64,19 +64,42 @@ class LiveSessionViewModel(
 
     private val _userNativeLanguage = MutableStateFlow("en")
 
+    private val _selectedLanguage = MutableStateFlow("es-ES")
+    val selectedLanguage: StateFlow<String> = _selectedLanguage.asStateFlow()
+
+    private val _availableTranscriptionLanguages = MutableStateFlow(SupportedLanguages)
+    val availableTranscriptionLanguages: StateFlow<List<LanguageOption>> = _availableTranscriptionLanguages.asStateFlow()
+
     private var wordTranslationJob: Job? = null
     private var contextTranslationJob: Job? = null
 
     init {
-        // Osserva il profilo dell'utente attivo per impostare la lingua madre come target di traduzione
+        // Observe active user profile to set target translation language and exclude native language from transcription dropdown
         viewModelScope.launch {
             authRepository.getCurrentUserFlow().collect { profile ->
                 val nativeLang = profile?.nativeLanguageCode?.ifBlank { "en" } ?: "en"
-                _userNativeLanguage.value = nativeLang.substringBefore("-").lowercase()
+                val normalizedNative = nativeLang.substringBefore("-").lowercase()
+                _userNativeLanguage.value = normalizedNative
+
+                val filtered = SupportedLanguages.filter { option ->
+                    val optionIso = option.tag.substringBefore("-").lowercase()
+                    optionIso != normalizedNative
+                }
+                _availableTranscriptionLanguages.value = if (filtered.isNotEmpty()) filtered else SupportedLanguages
+
+                // Reactive Fallback Guard: if currently selected transcription language matches user's native language, switch to first valid non-native language
+                val currentSelectedIso = _selectedLanguage.value.substringBefore("-").lowercase()
+                if (currentSelectedIso == normalizedNative) {
+                    val fallback = filtered.find { it.tag.startsWith("es", ignoreCase = true) }
+                        ?: filtered.find { it.tag.startsWith("en", ignoreCase = true) }
+                        ?: filtered.firstOrNull()
+                        ?: SupportedLanguages.first()
+                    _selectedLanguage.value = fallback.tag
+                }
             }
         }
 
-        // Osserva i cambi di sessione per resettare lo stato della ricerca
+        // Observe session user ID changes to clear lookup state
         viewModelScope.launch {
             sessionManager.currentUserId.collect { _ ->
                 dismissBottomSheet()
@@ -86,7 +109,14 @@ class LiveSessionViewModel(
     }
 
     /**
-     * Gestisce la selezione di una parola, avviando la traduzione in parallelo per la parola e la frase di contesto delimitata.
+     * Updates the active transcription language selection reactively.
+     */
+    fun onLanguageSelected(tag: String) {
+        _selectedLanguage.value = tag
+    }
+
+    /**
+     * Handles word selection from transcript: cancels any in-flight translation job, triggers ML Kit translation flow, and opens bottom sheet.
      */
     fun onWordSelected(
         rawWord: String,
@@ -125,7 +155,7 @@ class LiveSessionViewModel(
             )
         }
 
-        // 1. Job di traduzione per la singola parola
+        // 1. Word translation job
         wordTranslationJob = viewModelScope.launch {
             translationRepository.translate(cleanWord, normalizedSrc, normalizedTgt).collect { state ->
                 _lookupState.update { current ->
@@ -146,7 +176,7 @@ class LiveSessionViewModel(
             }
         }
 
-        // 2. Job di traduzione per la frase di contesto (in parallelo)
+        // 2. Context phrase translation job (in parallel)
         if (boundedContext.equals(cleanWord, ignoreCase = true) || boundedContext.isBlank()) {
             _lookupState.update { it.copy(isContextTranslating = false) }
         } else {
@@ -166,7 +196,7 @@ class LiveSessionViewModel(
                             _lookupState.update { it.copy(isContextTranslating = false) }
                         }
                         else -> {
-                            // In caricamento / download modello
+                            // Loading / downloading
                         }
                     }
                 }
@@ -174,14 +204,23 @@ class LiveSessionViewModel(
         }
     }
 
+    /**
+     * Updates editable translation text when user makes manual tweaks.
+     */
     fun onTranslationChanged(newText: String) {
         _lookupState.update { it.copy(editableTranslation = newText) }
     }
 
+    /**
+     * Updates the part of speech category based on user selection in the bottom sheet dropdown.
+     */
     fun updatePartOfSpeech(newPos: String) {
         _lookupState.update { it.copy(partOfSpeech = newPos) }
     }
 
+    /**
+     * Dismisses the word lookup bottom sheet and cancels any active translation.
+     */
     fun dismissBottomSheet() {
         wordTranslationJob?.cancel()
         contextTranslationJob?.cancel()
@@ -201,7 +240,7 @@ class LiveSessionViewModel(
     }
 
     /**
-     * Salva la parola con la traduzione pulita e la frase di contesto delimitata nel database Room dell'utente.
+     * Persists the selected word, editable translation, context, and part of speech to the Room database.
      */
     fun saveWordToVocabulary(categoryTag: String = "Lecture") {
         val currentState = _lookupState.value
@@ -239,6 +278,9 @@ class LiveSessionViewModel(
         }
     }
 
+    /**
+     * Clears active success messages.
+     */
     fun clearMessage() {
         _lookupState.update { it.copy(saveSuccessMessage = null) }
     }
@@ -253,6 +295,9 @@ class LiveSessionViewModel(
             .trim()
     }
 
+    /**
+     * Lightweight heuristic guessing mechanism for part of speech categorization.
+     */
     private fun guessPartOfSpeech(word: String): String {
         val trimmed = word.trim()
         if (trimmed.contains(" ")) return "phrase"
