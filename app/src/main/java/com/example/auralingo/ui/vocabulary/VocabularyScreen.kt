@@ -4,16 +4,48 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,36 +57,41 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auralingo.ui.components.VocabularyFilterBar
-import com.example.auralingo.ui.theme.*
+import com.example.auralingo.ui.theme.CardBorder
+import com.example.auralingo.ui.theme.CardElevated
+import com.example.auralingo.ui.theme.NeonIndigo
+import com.example.auralingo.ui.theme.NeonPink
+import com.example.auralingo.ui.theme.NeonViolet
+import com.example.auralingo.ui.theme.ObsidianDark
+import com.example.auralingo.ui.theme.SlateVioletSurface
+import com.example.auralingo.ui.theme.TextMuted
+import com.example.auralingo.ui.theme.TextPrimary
+import com.example.auralingo.ui.theme.TextSecondary
 
 /**
- * Tab 2: Personal Vocabulary Bank & Interactive Dictionary backed by Room Database with dynamic filtering.
+ * Tab 2: Vocabolario personale e dizionario interattivo con supporto per filtri, modifica ed eliminazione delle parole.
  */
 @Composable
 fun VocabularyScreen(
     viewModel: VocabularyViewModel = viewModel(),
 ) {
-    val savedWords by viewModel.savedWords.collectAsStateWithLifecycle()
-    val successMessage by viewModel.successMessage.collectAsStateWithLifecycle()
-    val selectedLanguage by viewModel.selectedLanguage.collectAsStateWithLifecycle()
-    val selectedPartOfSpeech by viewModel.selectedPartOfSpeech.collectAsStateWithLifecycle()
-
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var searchQuery by remember { mutableStateOf("") }
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var showAddWordSheet by remember { mutableStateOf(false) }
 
-    // Observe success message and display Material 3 Snackbar notification
-    LaunchedEffect(successMessage) {
-        successMessage?.let { message ->
+    // Osserva i messaggi di conferma e mostra la Snackbar M3
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
             viewModel.clearSuccessMessage()
         }
     }
 
-    // Filter words locally by search query as well
-    val filteredWords = savedWords.filter {
+    // Filtra localmente le parole salvate anche per la query di ricerca
+    val filteredWords = uiState.savedWords.filter {
         it.originalWord.contains(searchQuery, ignoreCase = true) ||
                 it.translatedWord.contains(searchQuery, ignoreCase = true)
     }
@@ -69,7 +106,7 @@ fun VocabularyScreen(
                 .fillMaxSize()
                 .padding(16.dp),
         ) {
-            // Header
+            // Intestazione
             Text(
                 text = "Vocabulary Bank",
                 style = MaterialTheme.typography.headlineMedium.copy(
@@ -85,10 +122,10 @@ fun VocabularyScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Filter Bar for Language and Part of Speech
+            // Barra di Filtraggio per Lingua e Categoria Grammaticale
             VocabularyFilterBar(
-                selectedLanguage = selectedLanguage,
-                selectedPartOfSpeech = selectedPartOfSpeech,
+                selectedLanguage = uiState.selectedLanguage,
+                selectedPartOfSpeech = uiState.selectedPartOfSpeech,
                 onLanguageSelected = { viewModel.onLanguageFilterSelected(it) },
                 onPartOfSpeechSelected = { viewModel.onPartOfSpeechFilterSelected(it) },
                 onClearFilters = { viewModel.clearFilters() },
@@ -96,7 +133,7 @@ fun VocabularyScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Search Bar
+            // Barra di Ricerca
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -134,7 +171,7 @@ fun VocabularyScreen(
                         Text(
                             text = if (searchQuery.isNotEmpty()) {
                                 "No matching words found for '$searchQuery'."
-                            } else if (selectedLanguage != null || selectedPartOfSpeech != null) {
+                            } else if (uiState.selectedLanguage != null || uiState.selectedPartOfSpeech != null) {
                                 "No vocabulary matches this filter combination."
                             } else {
                                 "Your vocabulary bank is empty.\nTap words during live sessions or add words manually!"
@@ -144,7 +181,7 @@ fun VocabularyScreen(
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
 
-                        if (selectedLanguage != null || selectedPartOfSpeech != null || searchQuery.isNotEmpty()) {
+                        if (uiState.selectedLanguage != null || uiState.selectedPartOfSpeech != null || searchQuery.isNotEmpty()) {
                             Button(
                                 onClick = {
                                     viewModel.clearFilters()
@@ -162,7 +199,7 @@ fun VocabularyScreen(
                     }
                 }
             } else {
-                // Word List
+                // Elenco delle Parole Salvate
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -189,7 +226,7 @@ fun VocabularyScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = item.originalWord,
                                             style = MaterialTheme.typography.titleMedium.copy(
@@ -213,16 +250,46 @@ fun VocabularyScreen(
                                         )
                                     }
 
-                                    Surface(
-                                        color = SlateVioletSurface,
-                                        shape = RoundedCornerShape(8.dp),
+                                    // Badge categoria e pulsanti azione Modifica / Elimina
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        Text(
-                                            text = item.categoryTag,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        )
+                                        Surface(
+                                            color = SlateVioletSurface,
+                                            shape = RoundedCornerShape(8.dp),
+                                        ) {
+                                            Text(
+                                                text = item.categoryTag,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextSecondary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = { viewModel.onStartEditingWord(item) },
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = "Edit word",
+                                                tint = NeonViolet,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = { viewModel.onStartDeletingWord(item) },
+                                            modifier = Modifier.size(32.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete word",
+                                                tint = NeonPink,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                     }
                                 }
 
@@ -255,7 +322,7 @@ fun VocabularyScreen(
             }
         }
 
-        // Floating Action Button with Neon Gradient positioned at bottom right
+        // Floating Action Button Aggiungi Parola
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -275,7 +342,7 @@ fun VocabularyScreen(
             )
         }
 
-        // Material 3 Snackbar Host for success visual feedback
+        // Host Snackbar M3 per riscontro visivo
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
@@ -284,7 +351,7 @@ fun VocabularyScreen(
         )
     }
 
-    // Modal Bottom Sheet for manual vocabulary entry
+    // Modal Bottom Sheet per l'aggiunta manuale nel vocabolario
     if (showAddWordSheet) {
         AddWordBottomSheet(
             onDismiss = { showAddWordSheet = false },
@@ -299,6 +366,49 @@ fun VocabularyScreen(
                         showAddWordSheet = false
                     },
                 )
+            },
+        )
+    }
+
+    // Modal Bottom Sheet per la modifica della parola selezionata
+    uiState.editingWord?.let { wordToEdit ->
+        EditWordBottomSheet(
+            wordToEdit = wordToEdit,
+            onDismiss = { viewModel.onDismissEditDialog() },
+            onSave = { updatedWord ->
+                viewModel.updateWord(updatedWord)
+            },
+        )
+    }
+
+    // Dialogo di conferma eliminazione della parola
+    uiState.deletingWord?.let { wordToDelete ->
+        AlertDialog(
+            onDismissRequest = { viewModel.onDismissDeleteDialog() },
+            title = {
+                Text(
+                    text = "Delete Word?",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = TextPrimary,
+                )
+            },
+            text = {
+                Text(
+                    text = "Are you sure you want to delete '${wordToDelete.originalWord}' from your vocabulary?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
+            },
+            containerColor = SlateVioletSurface,
+            confirmButton = {
+                TextButton(onClick = { viewModel.deleteWord(wordToDelete) }) {
+                    Text(text = "Delete", color = NeonPink, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onDismissDeleteDialog() }) {
+                    Text(text = "Cancel", color = TextSecondary)
+                }
             },
         )
     }
