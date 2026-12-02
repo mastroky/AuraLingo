@@ -1,0 +1,108 @@
+<resources>
+    <string name="app_name">AuraLingo</string>
+    <string name="neural_lecture_engine">Neural Lecture Engine</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="success">Success</string>
+    <string name="error">Error</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_live">Live</string>
+    <string name="nav_vocabulary">Vocabulary</string>
+    <string name="nav_review">Review</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Auth Screens -->
+    <string name="welcome_back">Welcome Back</string>
+    <string name="sign_in_subtitle">Sign in to continue your neural language journey</string>
+    <string name="email_hint">Email or Nickname</string>
+    <string name="password_hint">Password</string>
+    <string name="sign_in_button">Sign In</string>
+    <string name="create_account_prompt">Don\'t have an account? Sign up</string>
+    <string name="create_account_title">Create Account</string>
+    <string name="create_account_subtitle">Start your personalized multilingual journey</string>
+    <string name="nickname_hint">Nickname</string>
+    <string name="native_language_label">Native Language</string>
+    <string name="sign_up_button">Sign Up</string>
+    <string name="already_have_account_prompt">Already have an account? Sign in</string>
+
+    <!-- Live Session & Word Lookup -->
+    <string name="ready_to_listen">READY TO LISTEN</string>
+    <string name="neural_stream_active">NEURAL STREAM ACTIVE</string>
+    <string name="start_recording">Start Recording</string>
+    <string name="stop_recording">Stop Recording</string>
+    <string name="clear_transcript">Clear Transcript</string>
+    <string name="clear_transcript_title">Clear Transcript</string>
+    <string name="clear_transcript_message">Are you sure you want to clear the entire accumulated transcript?</string>
+    <string name="tap_to_begin_recording">Tap \'Start Recording\' to begin live speech transcription.</string>
+    <string name="selected_term">SELECTED TERM</string>
+    <string name="translating_on_device">Translating on-device...</string>
+    <string name="downloading_language_pack">Downloading language pack model...</string>
+    <string name="translation_notice">Translation notice: %1$s. You may edit the translation manually below.</string>
+    <string name="translation_label">Translation *</string>
+    <string name="category_pos_label">Category / Part of Speech</string>
+    <string name="surrounding_context">SURROUNDING CONTEXT</string>
+    <string name="save_to_vocabulary">Save to Vocabulary</string>
+    <string name="saving_to_vocabulary">Saving to Vocabulary...</string>
+    <string name="success_saved_word">Successfully saved \'%1$s\' (%2$s) to vocabulary!</string>
+
+    <!-- Vocabulary Bank -->
+    <string name="vocabulary_bank">Vocabulary Bank</string>
+    <string name="saved_words_subtitle">%1$d words saved across your neural sessions</string>
+    <string name="search_vocabulary_hint">Search vocabulary...</string>
+    <string name="all_languages">All Languages</string>
+    <string name="all_types">All Types</string>
+    <string name="empty_vocabulary">No vocabulary words saved yet.\nTap words during live transcription sessions or add words manually!</string>
+    <string name="add_word_title">Add New Vocabulary Word</string>
+    <string name="original_word_label">Original Word *</string>
+    <string name="translated_word_label">Translated Word *</string>
+    <string name="context_sentence_label">Context Sentence (Optional)</string>
+    <string name="language_code_label">Language Code (e.g. es, en, it)</string>
+    <string name="edit_word_title">Edit Vocabulary Word</string>
+    <string name="success_added_word">Successfully added \'%1$s\' to vocabulary!</string>
+    <string name="success_updated_word">Successfully updated word!</string>
+    <string name="success_deleted_word">Word deleted successfully.</string>
+
+    <!-- Review Flashcards -->
+    <string name="active_recall_review">Active Recall Review</string>
+    <string name="flashcard_subtitle">Practice saved vocabulary with 3D smart flashcards</string>
+    <string name="session_filters">SESSION FILTERS</string>
+    <string name="translation_first_mode">Translation First (Reverse Cards)</string>
+    <string name="card_progress">Card %1$d of %2$d</string>
+    <string name="review_stats_summary">Mastered: %1$d • Re-queued: %2$d</string>
+    <string name="tap_to_flip">Tap to Flip</string>
+    <string name="tap_to_flip_back">Tap to Flip Back</string>
+    <string name="category_label">Category: %1$s</string>
+    <string name="translation_face_header">TRANSLATION</string>
+    <string name="original_face_header">ORIGINAL TERM</string>
+    <string name="review_again_button">Review Again</string>
+    <string name="got_it_button">Got It!</string>
+    <string name="session_completed_title">Session Completed</string>
+    <string name="session_completed_subtitle">Great job reviewing your vocabulary deck!</string>
+    <string name="mastered_count">Mastered</string>
+    <string name="requeued_count">Re-queued</string>
+    <string name="total_reviews">Total Reviews</string>
+    <string name="restart_session">Restart Session</string>
+    <string name="empty_review_deck">No flashcards match this filter combination.\nTap words during live sessions or add words manually to start training!</string>
+
+    <!-- Profile -->
+    <string name="user_profile">User Profile</string>
+    <string name="profile_subtitle">Manage account details and learning preferences</string>
+    <string name="nickname_label">Nickname</string>
+    <string name="email_label">Email Address</string>
+    <string name="native_language_title">Native Language</string>
+    <string name="native_language_subtitle">Used for translation targets during live sessions</string>
+    <string name="learning_stats_title">Learning Statistics</string>
+    <string name="total_vocabulary_saved">Total Vocabulary Saved</string>
+    <string name="distinct_languages_practiced">Distinct Languages Practiced</string>
+    <string name="save_changes">Save Changes</string>
+    <string name="saving_changes">Saving Changes...</string>
+    <string name="logout">Log Out</string>
+    <string name="logout_dialog_title">Log Out</string>
+    <string name="logout_dialog_message">Are you sure you want to log out of your AuraLingo profile?</string>
+    <string name="success_profile_updated">Profile updated successfully!</string>
+</resources>

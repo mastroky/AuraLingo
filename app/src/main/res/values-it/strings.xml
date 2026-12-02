@@ -1,0 +1,108 @@
+<resources>
+    <string name="app_name">AuraLingo</string>
+    <string name="neural_lecture_engine">Neural Lecture Engine</string>
+    <string name="cancel">Annulla</string>
+    <string name="confirm">Conferma</string>
+    <string name="close">Chiudi</string>
+    <string name="save">Salva</string>
+    <string name="edit">Modifica</string>
+    <string name="delete">Elimina</string>
+    <string name="success">Successo</string>
+    <string name="error">Errore</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_live">Live</string>
+    <string name="nav_vocabulary">Vocabolario</string>
+    <string name="nav_review">Ripasso</string>
+    <string name="nav_profile">Profilo</string>
+
+    <!-- Auth Screens -->
+    <string name="welcome_back">Bentornato</string>
+    <string name="sign_in_subtitle">Accedi per continuare il tuo percorso linguistico</string>
+    <string name="email_hint">Email o Nickname</string>
+    <string name="password_hint">Password</string>
+    <string name="sign_in_button">Accedi</string>
+    <string name="create_account_prompt">Non hai un account? Registrati</string>
+    <string name="create_account_title">Crea Account</string>
+    <string name="create_account_subtitle">Inizia il tuo percorso multilingue personalizzato</string>
+    <string name="nickname_hint">Nickname</string>
+    <string name="native_language_label">Madrelingua</string>
+    <string name="sign_up_button">Registrati</string>
+    <string name="already_have_account_prompt">Hai già un account? Accedi</string>
+
+    <!-- Live Session & Word Lookup -->
+    <string name="ready_to_listen">PRONTO ALL\'ASCOLTO</string>
+    <string name="neural_stream_active">FLUSSO NEURALE ATTIVO</string>
+    <string name="start_recording">Avvia Registrazione</string>
+    <string name="stop_recording">Interrompi Registrazione</string>
+    <string name="clear_transcript">Pulisci Trascrizione</string>
+    <string name="clear_transcript_title">Pulisci Trascrizione</string>
+    <string name="clear_transcript_message">Sei sicuro di voler cancellare l\'intera trascrizione accumulata?</string>
+    <string name="tap_to_begin_recording">Tocca \'Avvia Registrazione\' per iniziare la trascrizione vocale dal vivo.</string>
+    <string name="selected_term">TERMINE SELEZIONATO</string>
+    <string name="translating_on_device">Traduzione sul dispositivo...</string>
+    <string name="downloading_language_pack">Download del pacchetto lingua...</string>
+    <string name="translation_notice">Avviso di traduzione: %1$s. Puoi modificare la traduzione manualmente qui sotto.</string>
+    <string name="translation_label">Traduzione *</string>
+    <string name="category_pos_label">Categoria / Parte del discorso</string>
+    <string name="surrounding_context">CONTESTO</string>
+    <string name="save_to_vocabulary">Salva nel Vocabolario</string>
+    <string name="saving_to_vocabulary">Salvataggio nel Vocabolario...</string>
+    <string name="success_saved_word">Salvato con successo \'%1$s\' (%2$s) nel vocabolario!</string>
+
+    <!-- Vocabulary Bank -->
+    <string name="vocabulary_bank">Banca Vocabolario</string>
+    <string name="saved_words_subtitle">%1$d parole salvate nelle tue sessioni neurali</string>
+    <string name="search_vocabulary_hint">Cerca nel vocabolario...</string>
+    <string name="all_languages">Tutte le Lingue</string>
+    <string name="all_types">Tutti i Tipi</string>
+    <string name="empty_vocabulary">Nessuna parola salvata.\nTocca le parole durante le sessioni live o aggiungile manualmente!</string>
+    <string name="add_word_title">Aggiungi Nuova Parola</string>
+    <string name="original_word_label">Parola Originale *</string>
+    <string name="translated_word_label">Parola Tradotta *</string>
+    <string name="context_sentence_label">Frase di Contesto (Opzionale)</string>
+    <string name="language_code_label">Codice Lingua (es. es, en, it)</string>
+    <string name="edit_word_title">Modifica Parola</string>
+    <string name="success_added_word">Aggiunto con successo \'%1$s\' al vocabolario!</string>
+    <string name="success_updated_word">Parola aggiornata con successo!</string>
+    <string name="success_deleted_word">Parola eliminata con successo.</string>
+
+    <!-- Review Flashcards -->
+    <string name="active_recall_review">Ripasso Attivo</string>
+    <string name="flashcard_subtitle">Esercitati con il vocabolario salvato tramite flashcard 3D</string>
+    <string name="session_filters">FILTRI SESSIONE</string>
+    <string name="translation_first_mode">Prima Traduzione (Carte Invertite)</string>
+    <string name="card_progress">Carta %1$d di %2$d</string>
+    <string name="review_stats_summary">Padroneggiate: %1$d • Rimesse in coda: %2$d</string>
+    <string name="tap_to_flip">Tocca per girare</string>
+    <string name="tap_to_flip_back">Tocca per rigirare</string>
+    <string name="category_label">Categoria: %1$s</string>
+    <string name="translation_face_header">TRADUZIONE</string>
+    <string name="original_face_header">TERMINE ORIGINALE</string>
+    <string name="review_again_button">Ripassa Ancora</string>
+    <string name="got_it_button">Capito!</string>
+    <string name="session_completed_title">Sessione Completata</string>
+    <string name="session_completed_subtitle">Ottimo lavoro nel ripassare il tuo mazzo di vocaboli!</string>
+    <string name="mastered_count">Padroneggiate</string>
+    <string name="requeued_count">Rimesse in coda</string>
+    <string name="total_reviews">Revisioni Totali</string>
+    <string name="restart_session">Riavvia Sessione</string>
+    <string name="empty_review_deck">Nessuna flashcard corrisponde a questo filtro.\nTocca le parole durante le sessioni live o aggiungile manualmente!</string>
+
+    <!-- Profile -->
+    <string name="user_profile">Profilo Utente</string>
+    <string name="profile_subtitle">Gestisci i dettagli dell\'account e le preferenze</string>
+    <string name="nickname_label">Nickname</string>
+    <string name="email_label">Indirizzo Email</string>
+    <string name="native_language_title">Madrelingua</string>
+    <string name="native_language_subtitle">Usata come lingua di arrivo per la traduzione</string>
+    <string name="learning_stats_title">Statistiche di Apprendimento</string>
+    <string name="total_vocabulary_saved">Vocabolario Totale Salvato</string>
+    <string name="distinct_languages_practiced">Lingue Distinte Praticate</string>
+    <string name="save_changes">Salva Modifiche</string>
+    <string name="saving_changes">Salvataggio in corso...</string>
+    <string name="logout">Disconnetti</string>
+    <string name="logout_dialog_title">Disconnetti</string>
+    <string name="logout_dialog_message">Sei sicuro di voler effettuare il logout dal tuo profilo AuraLingo?</string>
+    <string name="success_profile_updated">Profilo aggiornato con successo!</string>
+</resources>

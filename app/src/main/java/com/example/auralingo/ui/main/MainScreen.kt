@@ -22,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.auralingo.R
 import com.example.auralingo.ui.live.LiveSessionScreen
 import com.example.auralingo.ui.profile.ProfileScreen
 import com.example.auralingo.ui.review.ReviewScreen
@@ -33,11 +35,11 @@ import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextMuted
 import com.example.auralingo.ui.vocabulary.VocabularyScreen
 
-sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
-    object Live : Screen("live", "Live", Icons.Default.Mic)
-    object Vocabulary : Screen("vocabulary", "Vocabulary", Icons.Default.Book)
-    object Review : Screen("review", "Review", Icons.Default.School)
-    object Profile : Screen("profile", "Profile", Icons.Default.Person)
+sealed class Screen(val route: String, val titleResId: Int, val icon: ImageVector) {
+    object Live : Screen("live", R.string.nav_live, Icons.Default.Mic)
+    object Vocabulary : Screen("vocabulary", R.string.nav_vocabulary, Icons.Default.Book)
+    object Review : Screen("review", R.string.nav_review, Icons.Default.School)
+    object Profile : Screen("profile", R.string.nav_profile, Icons.Default.Person)
 }
 
 /**
@@ -61,9 +63,10 @@ fun MainScreen() {
             ) {
                 items.forEach { screen ->
                     val selected = selectedScreen == screen
+                    val title = stringResource(screen.titleResId)
                     NavigationBarItem(
-                        icon = { Icon(screen.icon, contentDescription = screen.title) },
-                        label = { Text(screen.title) },
+                        icon = { Icon(screen.icon, contentDescription = title) },
+                        label = { Text(title) },
                         selected = selected,
                         onClick = { selectedScreen = screen },
                         colors = NavigationBarItemDefaults.colors(
