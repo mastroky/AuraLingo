@@ -17,24 +17,33 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * UI state representing the active vocabulary bank and filter selections.
+ * Stato immutabile dell'interfaccia utente per il vocabolario personale e i dialoghi di modifica/eliminazione.
  */
 data class VocabularyUiState(
     val savedWords: List<VocabularyWord> = emptyList(),
     val selectedLanguage: String? = null,
     val selectedPartOfSpeech: String? = null,
+    val editingWord: VocabularyWord? = null,
+    val deletingWord: VocabularyWord? = null,
     val successMessage: String? = null,
     val isLoading: Boolean = false,
 )
 
 /**
- * ViewModel managing the user's saved vocabulary bank from the Room database with dynamic filtering support.
+ * ViewModel che gestisce la banca dati del vocabolario, i filtri dinamici e le operazioni di modifica ed eliminazione.
  */
-class VocabularyViewModel(application: Application) : AndroidViewModel(application) {
+class VocabularyViewModel(
+    application: Application,
+    private val repository: VocabularyRepository,
+) : AndroidViewModel(application) {
 
-    private val repository: VocabularyRepository by lazy {
-        VocabularyRepository(application)
-    }
+    /**
+     * Costruttore secondario per la compatibilità con AndroidViewModelFactory predefinito.
+     */
+    constructor(application: Application) : this(
+        application = application,
+        repository = VocabularyRepository(application),
+    )
 
     private val _selectedLanguage = MutableStateFlow<String?>(null)
     val selectedLanguage: StateFlow<String?> = _selectedLanguage.asStateFlow()
@@ -42,11 +51,17 @@ class VocabularyViewModel(application: Application) : AndroidViewModel(applicati
     private val _selectedPartOfSpeech = MutableStateFlow<String?>(null)
     val selectedPartOfSpeech: StateFlow<String?> = _selectedPartOfSpeech.asStateFlow()
 
+    private val _editingWord = MutableStateFlow<VocabularyWord?>(null)
+    val editingWord: StateFlow<VocabularyWord?> = _editingWord.asStateFlow()
+
+    private val _deletingWord = MutableStateFlow<VocabularyWord?>(null)
+    val deletingWord: StateFlow<VocabularyWord?> = _deletingWord.asStateFlow()
+
     private val _successMessage = MutableStateFlow<String?>(null)
     val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
     /**
-     * Real-time reactive flow of saved vocabulary words filtered dynamically by language and part of speech.
+     * Flusso reattivo in tempo reale delle parole salvate nel vocabolario, filtrate per lingua e categoria grammaticale.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val savedWords: StateFlow<List<VocabularyWord>> = combine(
@@ -62,20 +77,38 @@ class VocabularyViewModel(application: Application) : AndroidViewModel(applicati
             initialValue = emptyList(),
         )
 
+    private data class FilterAndDialogState(
+        val lang: String?,
+        val pos: String?,
+        val editWord: VocabularyWord?,
+        val delWord: VocabularyWord?,
+        val msg: String?,
+    )
+
+    private val filterAndDialogState = combine(
+        _selectedLanguage,
+        _selectedPartOfSpeech,
+        _editingWord,
+        _deletingWord,
+        _successMessage,
+    ) { lang, pos, editWord, delWord, msg ->
+        FilterAndDialogState(lang, pos, editWord, delWord, msg)
+    }
+
     /**
-     * Unified UI State combining filtered words, active filters, and success notifications.
+     * Stato UI unificato che combina parole filtrate, filtri attivi, parole in fase di modifica o eliminazione e notifiche.
      */
     val uiState: StateFlow<VocabularyUiState> = combine(
         savedWords,
-        _selectedLanguage,
-        _selectedPartOfSpeech,
-        _successMessage,
-    ) { words, lang, pos, msg ->
+        filterAndDialogState,
+    ) { words, fState ->
         VocabularyUiState(
             savedWords = words,
-            selectedLanguage = lang,
-            selectedPartOfSpeech = pos,
-            successMessage = msg,
+            selectedLanguage = fState.lang,
+            selectedPartOfSpeech = fState.pos,
+            editingWord = fState.editWord,
+            deletingWord = fState.delWord,
+            successMessage = fState.msg,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -83,53 +116,50 @@ class VocabularyViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = VocabularyUiState(),
     )
 
-    /**
-     * Reactively updates the active language filter selection. Pass null or blank for "All".
-     */
     fun onLanguageFilterSelected(languageCode: String?) {
         val normalized = languageCode?.ifBlank { null }?.substringBefore("-")?.lowercase()
         _selectedLanguage.value = normalized
     }
 
-    /**
-     * Reactively updates the active part of speech filter selection. Pass null or blank for "All".
-     */
     fun onPartOfSpeechFilterSelected(partOfSpeech: String?) {
         _selectedPartOfSpeech.value = partOfSpeech?.ifBlank { null }
     }
 
-    /**
-     * Clears all active filters, restoring the view to "All Languages" and "All Types".
-     */
     fun clearFilters() {
         _selectedLanguage.value = null
         _selectedPartOfSpeech.value = null
     }
 
-    /**
-     * Alias for setting language filter for backward compatibility.
-     */
     fun setLanguageFilter(languageCode: String?) {
         onLanguageFilterSelected(languageCode)
     }
 
-    /**
-     * Alias for setting part of speech filter for backward compatibility.
-     */
     fun setPartOfSpeechFilter(partOfSpeech: String?) {
         onPartOfSpeechFilterSelected(partOfSpeech)
     }
 
-    /**
-     * Clears the success message state.
-     */
     fun clearSuccessMessage() {
         _successMessage.value = null
     }
 
+    fun onStartEditingWord(word: VocabularyWord) {
+        _editingWord.value = word
+    }
+
+    fun onDismissEditDialog() {
+        _editingWord.value = null
+    }
+
+    fun onStartDeletingWord(word: VocabularyWord) {
+        _deletingWord.value = word
+    }
+
+    fun onDismissDeleteDialog() {
+        _deletingWord.value = null
+    }
+
     /**
-     * Saves a manually entered vocabulary word into the Room database using Dispatchers.IO
-     * and triggers a success state notification, normalizing the language code.
+     * Salva una nuova parola aggiunta manualmente nel vocabolario utente in Room.
      */
     fun saveManualWord(
         originalWord: String,
@@ -158,12 +188,25 @@ class VocabularyViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /**
-     * Deletes a vocabulary word from the database.
+     * Aggiorna una parola del vocabolario esistente nel database Room dell'utente.
+     */
+    fun updateWord(word: VocabularyWord, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.updateWord(word)
+            _editingWord.value = null
+            _successMessage.value = "Successfully updated '${word.originalWord}'!"
+            onSuccess()
+        }
+    }
+
+    /**
+     * Elimina una parola dal vocabolario dell'utente in Room.
      */
     fun deleteWord(word: VocabularyWord) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteWord(word)
+            _deletingWord.value = null
+            _successMessage.value = "Deleted '${word.originalWord}' from vocabulary."
         }
     }
 }
-

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * Repository handling per-user vocabulary data operations reactively mapped from active SessionManager user session.
+ * Repository per la gestione dei dati del vocabolario utente, mappato reattivamente sulla sessione utente attiva in SessionManager.
  */
 class VocabularyRepository(
     private val context: Context? = null,
@@ -22,7 +22,7 @@ class VocabularyRepository(
 ) {
 
     /**
-     * Fallback constructor accepting a direct VocabularyDao for direct testing or legacy DAO usage.
+     * Costruttore secondario per accettare un VocabularyDao diretto nei test di unità o uso legacy.
      */
     constructor(vocabularyDao: VocabularyDao) : this(
         context = null,
@@ -32,7 +32,7 @@ class VocabularyRepository(
     )
 
     /**
-     * Reactive stream of all vocabulary words ordered by newest first for active user session.
+     * Flusso reattivo di tutte le parole del vocabolario ordinate per timestamp decrescente per l'utente attivo.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val allWords: Flow<List<VocabularyWord>> = if (directDao != null) {
@@ -50,12 +50,20 @@ class VocabularyRepository(
     }
 
     /**
-     * Inserts a vocabulary word after normalizing language code and part of speech into active user database.
+     * Inserisce una parola nel vocabolario dell'utente attivo dopo aver igienizzato il testo tradotto.
      */
     suspend fun insertWord(word: VocabularyWord) {
+        val cleanTranslation = word.translatedWord
+            .removePrefix("Translation: ")
+            .removePrefix("translation: ")
+            .removePrefix("(Translation: ")
+            .removePrefix("(translation: ")
+            .removeSuffix(")")
+            .trim()
+
         val normalizedWord = word.copy(
             originalWord = word.originalWord.trim(),
-            translatedWord = word.translatedWord.trim(),
+            translatedWord = cleanTranslation,
             contextSentence = word.contextSentence.trim(),
             languageCode = normalizeLanguageCode(word.languageCode),
             partOfSpeech = normalizePartOfSpeech(word.partOfSpeech),
@@ -74,7 +82,39 @@ class VocabularyRepository(
     }
 
     /**
-     * Deletes a specific vocabulary word from active user database.
+     * Aggiorna una parola esistente nel vocabolario dell'utente attivo, igienizzando la traduzione.
+     */
+    suspend fun updateWord(word: VocabularyWord) {
+        val cleanTranslation = word.translatedWord
+            .removePrefix("Translation: ")
+            .removePrefix("translation: ")
+            .removePrefix("(Translation: ")
+            .removePrefix("(translation: ")
+            .removeSuffix(")")
+            .trim()
+
+        val normalizedWord = word.copy(
+            originalWord = word.originalWord.trim(),
+            translatedWord = cleanTranslation,
+            contextSentence = word.contextSentence.trim(),
+            languageCode = normalizeLanguageCode(word.languageCode),
+            partOfSpeech = normalizePartOfSpeech(word.partOfSpeech),
+        )
+
+        if (directDao != null) {
+            directDao.update(normalizedWord)
+            return
+        }
+
+        if (context != null && sessionManager != null) {
+            val userId = sessionManager.currentUserId.firstOrNull() ?: return
+            val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
+            dao.update(normalizedWord)
+        }
+    }
+
+    /**
+     * Elimina una parola dal vocabolario dell'utente attivo.
      */
     suspend fun deleteWord(word: VocabularyWord) {
         if (directDao != null) {
@@ -90,7 +130,7 @@ class VocabularyRepository(
     }
 
     /**
-     * Retrieves filtered vocabulary words based on language code and part of speech for active user session.
+     * Recupera le parole filtrate per codice lingua e/o categoria grammaticale per la sessione utente attiva.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getFilteredWords(languageCode: String?, partOfSpeech: String?): Flow<List<VocabularyWord>> {
@@ -116,7 +156,7 @@ class VocabularyRepository(
     }
 
     /**
-     * Returns distinct available languages stored in active user database.
+     * Restituisce le lingue distinte memorizzate nel vocabolario dell'utente attivo.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getDistinctLanguages(): Flow<List<String>> {
@@ -138,7 +178,7 @@ class VocabularyRepository(
     }
 
     /**
-     * Returns distinct available parts of speech stored in active user database.
+     * Restituisce le categorie grammaticali distinte memorizzate nel vocabolario dell'utente attivo.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getDistinctPartsOfSpeech(): Flow<List<String>> {
