@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
@@ -40,7 +43,8 @@ import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
 
 /**
- * Modal Bottom Sheet per la modifica dei dettagli di una parola del vocabolario salvata.
+ * Modal Bottom Sheet per la modifica delle parole nel vocabolario personale.
+ * Configurato per aprirsi sempre completamente espanso senza lo stato intermedio PartiallyExpanded.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +53,7 @@ fun EditWordBottomSheet(
     onDismiss: () -> Unit,
     onSave: (updatedWord: VocabularyWord) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var originalWord by remember { mutableStateOf(wordToEdit.originalWord) }
     var translation by remember { mutableStateOf(wordToEdit.translatedWord) }
@@ -68,6 +72,8 @@ fun EditWordBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
