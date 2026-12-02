@@ -111,7 +111,7 @@ val SupportedLanguages = listOf(
 @Composable
 fun TranscriptionScreen(
     viewModel: SpeechViewModel = viewModel(),
-    onWordClick: (word: String, contextSentence: String, languageCode: String) -> Unit = { _, _, _ -> },
+    onWordClick: (word: String, fullText: String, languageCode: String, wordIndexHint: Int) -> Unit = { _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -188,8 +188,8 @@ fun TranscriptionScreen(
             fallbackLanguageCode = selectedLanguage.tag,
             scrollState = scrollState,
             onClearClick = { showClearDialog = true },
-            onWordClick = { word, sentence, langCode ->
-                onWordClick(word, sentence, langCode)
+            onWordClick = { word, fullText, langCode, wordIndexHint ->
+                onWordClick(word, fullText, langCode, wordIndexHint)
             },
         )
 
@@ -398,7 +398,7 @@ fun PulsingStatusIndicatorCard(
 
 /**
  * Contenitore scorrevole della trascrizione.
- * Renderizza i segmenti trascritti e consente il tocco su ogni singola parola conservando la lingua di origine timbrata sul segmento.
+ * Renderizza i segmenti trascritti e consente il tocco su ogni singola parola conservando la posizione esatta e il contesto della frase.
  */
 @Composable
 fun TranscriptContainer(
@@ -409,7 +409,7 @@ fun TranscriptContainer(
     fallbackLanguageCode: String = "es",
     scrollState: androidx.compose.foundation.ScrollState,
     onClearClick: () -> Unit,
-    onWordClick: (word: String, contextSentence: String, languageCode: String) -> Unit = { _, _, _ -> },
+    onWordClick: (word: String, fullText: String, languageCode: String, wordIndexHint: Int) -> Unit = { _, _, _, _ -> },
 ) {
     val isHasContent = segments.isNotEmpty() || accumulatedText.isNotEmpty() || partialText.isNotEmpty()
 
@@ -486,13 +486,12 @@ fun TranscriptContainer(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (segments.isNotEmpty()) {
-                            // Renderizza ciascun segmento conservando il codice lingua timbrato al momento dell'acquisizione
                             segments.forEach { segment ->
                                 val paragraphAnnotatedString = buildAnnotatedString {
                                     val words = segment.text.split(Regex("\\s+"))
                                     words.forEachIndexed { wIndex, word ->
                                         if (word.isNotBlank()) {
-                                            pushStringAnnotation(tag = "WORD_TAG", annotation = word)
+                                            pushStringAnnotation(tag = "WORD_TAG", annotation = "$wIndex:$word")
                                             withStyle(
                                                 style = SpanStyle(
                                                     color = TextPrimary,
@@ -519,24 +518,24 @@ fun TranscriptContainer(
                                     onClick = { offset ->
                                         paragraphAnnotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
                                             .firstOrNull()?.let { annotation ->
-                                                val cleanedWord = annotation.item.trim { it.isLetterOrDigit().not() }
-                                                if (cleanedWord.isNotEmpty()) {
-                                                    val contextSentence = extractSurroundingSentence(segment.text, cleanedWord)
-                                                    onWordClick(cleanedWord, contextSentence, segment.languageCode)
+                                                val parts = annotation.item.split(":", limit = 2)
+                                                val wordIndex = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                                                val rawWord = parts.getOrNull(1) ?: annotation.item
+                                                if (rawWord.isNotBlank()) {
+                                                    onWordClick(rawWord, segment.text, segment.languageCode, wordIndex)
                                                 }
                                             }
                                     },
                                 )
                             }
                         } else if (accumulatedText.isNotEmpty()) {
-                            // Modalità fallback per testo accumulato senza segmenti
                             val paragraphs = accumulatedText.split(Regex("\n+"))
                             val annotatedString = buildAnnotatedString {
                                 paragraphs.forEachIndexed { pIndex, paragraph ->
                                     val words = paragraph.split(Regex("\\s+"))
                                     words.forEachIndexed { wIndex, word ->
                                         if (word.isNotBlank()) {
-                                            pushStringAnnotation(tag = "WORD_TAG", annotation = word)
+                                            pushStringAnnotation(tag = "WORD_TAG", annotation = "$wIndex:$word")
                                             withStyle(
                                                 style = SpanStyle(
                                                     color = TextPrimary,
@@ -567,10 +566,11 @@ fun TranscriptContainer(
                                 onClick = { offset ->
                                     annotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
                                         .firstOrNull()?.let { annotation ->
-                                            val cleanedWord = annotation.item.trim { it.isLetterOrDigit().not() }
-                                            if (cleanedWord.isNotEmpty()) {
-                                                val contextSentence = extractSurroundingSentence(accumulatedText, cleanedWord)
-                                                onWordClick(cleanedWord, contextSentence, fallbackLanguageCode)
+                                            val parts = annotation.item.split(":", limit = 2)
+                                            val wordIndex = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                                            val rawWord = parts.getOrNull(1) ?: annotation.item
+                                            if (rawWord.isNotBlank()) {
+                                                onWordClick(rawWord, accumulatedText, fallbackLanguageCode, wordIndex)
                                             }
                                         }
                                 },
@@ -603,11 +603,6 @@ fun TranscriptContainer(
             }
         }
     }
-}
-
-private fun extractSurroundingSentence(text: String, targetWord: String): String {
-    val sentences = text.split(Regex("(?<=[.!?])\\s+"))
-    return sentences.firstOrNull { it.contains(targetWord, ignoreCase = true) } ?: text
 }
 
 @Composable

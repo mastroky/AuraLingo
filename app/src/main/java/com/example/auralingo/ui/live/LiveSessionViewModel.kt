@@ -9,6 +9,7 @@ import com.example.auralingo.data.local.VocabularyWord
 import com.example.auralingo.data.repository.TranslationRepository
 import com.example.auralingo.data.repository.TranslationState
 import com.example.auralingo.data.repository.VocabularyRepository
+import com.example.auralingo.ui.util.ContextExtractor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,13 +18,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Stato dell'interfaccia utente per il bottom sheet di ricerca parola e traduzione in tempo reale.
+ * Stato dell'interfaccia utente per il bottom sheet di ricerca parola e traduzione contestuale in tempo reale.
  */
 data class WordLookupUiState(
     val selectedWord: String? = null,
     val translatedWord: String = "",
     val editableTranslation: String = "",
     val contextSentence: String = "",
+    val contextTranslation: String = "",
+    val isContextTranslating: Boolean = false,
     val sourceLanguageCode: String = "es",
     val targetLanguageCode: String = "en",
     val partOfSpeech: String = "noun",
@@ -34,7 +37,8 @@ data class WordLookupUiState(
 )
 
 /**
- * ViewModel che gestisce la traduzione ML Kit on-device, la ricerca parole, la lingua timbrata sul segmento e il salvataggio in Room.
+ * ViewModel che gestisce la traduzione singola parola + contesto di frase in parallelo via ML Kit,
+ * la delimitazione del contesto e il salvataggio in Room.
  */
 class LiveSessionViewModel(
     application: Application,
@@ -60,7 +64,8 @@ class LiveSessionViewModel(
 
     private val _userNativeLanguage = MutableStateFlow("en")
 
-    private var translationJob: Job? = null
+    private var wordTranslationJob: Job? = null
+    private var contextTranslationJob: Job? = null
 
     init {
         // Osserva il profilo dell'utente attivo per impostare la lingua madre come target di traduzione
@@ -81,20 +86,36 @@ class LiveSessionViewModel(
     }
 
     /**
-     * Gestisce la selezione di una parola dalla trascrizione live, utilizzando il codice lingua timbrato sul segmento specifico.
+     * Gestisce la selezione di una parola, avviando la traduzione in parallelo per la parola e la frase di contesto delimitata.
      */
-    fun onWordSelected(word: String, contextSentence: String, languageCode: String = "es") {
-        translationJob?.cancel()
-        val guessedPos = guessPartOfSpeech(word)
+    fun onWordSelected(
+        rawWord: String,
+        fullTextOrSentence: String,
+        languageCode: String = "es",
+        wordIndexHint: Int? = null,
+    ) {
+        wordTranslationJob?.cancel()
+        contextTranslationJob?.cancel()
+
+        val cleanWord = ContextExtractor.sanitizeToken(rawWord)
+        val boundedContext = ContextExtractor.extractBoundedContext(
+            fullText = fullTextOrSentence,
+            targetWord = cleanWord.ifBlank { rawWord },
+            wordIndexHint = wordIndexHint,
+        )
+
+        val guessedPos = guessPartOfSpeech(cleanWord)
         val normalizedSrc = languageCode.substringBefore("-").lowercase()
         val normalizedTgt = _userNativeLanguage.value.substringBefore("-").lowercase()
 
         _lookupState.update {
             it.copy(
-                selectedWord = word,
+                selectedWord = cleanWord,
                 translatedWord = "",
                 editableTranslation = "",
-                contextSentence = contextSentence,
+                contextSentence = boundedContext,
+                contextTranslation = "",
+                isContextTranslating = true,
                 sourceLanguageCode = normalizedSrc,
                 targetLanguageCode = normalizedTgt,
                 partOfSpeech = guessedPos,
@@ -104,8 +125,9 @@ class LiveSessionViewModel(
             )
         }
 
-        translationJob = viewModelScope.launch {
-            translationRepository.translate(word, normalizedSrc, normalizedTgt).collect { state ->
+        // 1. Job di traduzione per la singola parola
+        wordTranslationJob = viewModelScope.launch {
+            translationRepository.translate(cleanWord, normalizedSrc, normalizedTgt).collect { state ->
                 _lookupState.update { current ->
                     val cleanText = if (state is TranslationState.Success) {
                         cleanTranslationString(state.translatedText)
@@ -123,6 +145,33 @@ class LiveSessionViewModel(
                 }
             }
         }
+
+        // 2. Job di traduzione per la frase di contesto (in parallelo)
+        if (boundedContext.equals(cleanWord, ignoreCase = true) || boundedContext.isBlank()) {
+            _lookupState.update { it.copy(isContextTranslating = false) }
+        } else {
+            contextTranslationJob = viewModelScope.launch {
+                translationRepository.translate(boundedContext, normalizedSrc, normalizedTgt).collect { state ->
+                    when (state) {
+                        is TranslationState.Success -> {
+                            val cleanCtxTranslation = cleanTranslationString(state.translatedText)
+                            _lookupState.update { current ->
+                                current.copy(
+                                    contextTranslation = cleanCtxTranslation,
+                                    isContextTranslating = false,
+                                )
+                            }
+                        }
+                        is TranslationState.Error -> {
+                            _lookupState.update { it.copy(isContextTranslating = false) }
+                        }
+                        else -> {
+                            // In caricamento / download modello
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun onTranslationChanged(newText: String) {
@@ -134,7 +183,8 @@ class LiveSessionViewModel(
     }
 
     fun dismissBottomSheet() {
-        translationJob?.cancel()
+        wordTranslationJob?.cancel()
+        contextTranslationJob?.cancel()
         _lookupState.update {
             it.copy(
                 isBottomSheetVisible = false,
@@ -142,6 +192,8 @@ class LiveSessionViewModel(
                 translatedWord = "",
                 editableTranslation = "",
                 contextSentence = "",
+                contextTranslation = "",
+                isContextTranslating = false,
                 partOfSpeech = "noun",
                 translationState = TranslationState.Loading,
             )
@@ -149,7 +201,7 @@ class LiveSessionViewModel(
     }
 
     /**
-     * Salva la parola con la traduzione pulita (senza prefissi "Translation: ") nel database Room dell'utente.
+     * Salva la parola con la traduzione pulita e la frase di contesto delimitata nel database Room dell'utente.
      */
     fun saveWordToVocabulary(categoryTag: String = "Lecture") {
         val currentState = _lookupState.value
@@ -215,7 +267,8 @@ class LiveSessionViewModel(
 
     override fun onCleared() {
         super.onCleared()
-        translationJob?.cancel()
+        wordTranslationJob?.cancel()
+        contextTranslationJob?.cancel()
         try {
             translationRepository.close()
         } catch (_: Exception) {

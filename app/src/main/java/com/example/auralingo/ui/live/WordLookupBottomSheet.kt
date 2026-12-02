@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material3.Button
@@ -19,6 +22,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -30,6 +34,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,8 +51,8 @@ import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
 
 /**
- * Modal Bottom Sheet che si apre al tocco di una parola nella trascrizione live.
- * Mostra la parola selezionata, il badge della lingua di origine timbrata, la traduzione ML Kit in tempo reale, il campo traduzione modificabile e l'azione di salvataggio.
+ * Modal Bottom Sheet per la ricerca parola e traduzione contestuale della frase in tempo reale.
+ * Configurato per aprirsi sempre completamente espanso senza lo stato intermedio PartiallyExpanded.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +60,8 @@ fun WordLookupBottomSheet(
     selectedWord: String,
     editableTranslation: String,
     contextSentence: String,
+    contextTranslation: String = "",
+    isContextTranslating: Boolean = false,
     partOfSpeech: String,
     sourceLanguageCode: String = "es",
     targetLanguageCode: String = "en",
@@ -65,7 +72,7 @@ fun WordLookupBottomSheet(
     onDismiss: () -> Unit,
     onSaveToVocabulary: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -76,6 +83,8 @@ fun WordLookupBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -94,7 +103,6 @@ fun WordLookupBottomSheet(
                     color = NeonViolet,
                 )
 
-                // Badge della lingua di origine timbrata sul segmento -> lingua madre target
                 Surface(
                     color = SlateVioletSurface,
                     shape = RoundedCornerShape(8.dp),
@@ -121,7 +129,7 @@ fun WordLookupBottomSheet(
                 ),
             )
 
-            // Indicatore di stato della traduzione ML Kit
+            // Indicatore di stato della traduzione ML Kit per la singola parola
             when (translationState) {
                 is TranslationState.Loading -> {
                     Row(
@@ -129,7 +137,7 @@ fun WordLookupBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), color = NeonViolet, strokeWidth = 2.dp)
-                        Text(text = "Translating on-device...", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text(text = "Translating term on-device...", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                 }
                 is TranslationState.DownloadingModel -> {
@@ -149,7 +157,7 @@ fun WordLookupBottomSheet(
                     )
                 }
                 is TranslationState.Success -> {
-                    // Traduzione pronta
+                    // Traduzione parola pronta
                 }
             }
 
@@ -179,7 +187,7 @@ fun WordLookupBottomSheet(
                 label = "Category / Part of Speech",
             )
 
-            // Etichetta e frase di contesto
+            // Etichetta e scheda del contesto di frase delimitato
             Text(
                 text = "SURROUNDING CONTEXT",
                 style = MaterialTheme.typography.labelMedium.copy(
@@ -194,14 +202,42 @@ fun WordLookupBottomSheet(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    text = "\"$contextSentence\"",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = TextPrimary,
-                        lineHeight = 22.sp,
-                    ),
+                Column(
                     modifier = Modifier.padding(16.dp),
-                )
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Frase originale delimitata
+                    Text(
+                        text = "\"$contextSentence\"",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = TextPrimary,
+                            lineHeight = 22.sp,
+                        ),
+                    )
+
+                    // Traduzione contestuale della frase
+                    if (isContextTranslating) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = GlowCyan, strokeWidth = 1.8.dp)
+                            Text(text = "Translating sentence context...", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        }
+                    } else if (contextTranslation.isNotBlank()) {
+                        HorizontalDivider(color = CardBorder, thickness = 1.dp, modifier = Modifier.padding(vertical = 4.dp))
+                        Text(text = "Sentence Translation:", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        Text(
+                            text = "\"$contextTranslation\"",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = GlowCyan,
+                                fontStyle = FontStyle.Italic,
+                                lineHeight = 22.sp,
+                            ),
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))

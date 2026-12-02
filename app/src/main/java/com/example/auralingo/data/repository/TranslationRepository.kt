@@ -23,7 +23,7 @@ import kotlin.coroutines.resumeWithException
  * Repository handling thread-safe on-device ML Kit translation with caching, automatic language pack downloading,
  * edge-case handling, and reactive state emissions.
  */
-class TranslationRepository private constructor() {
+open class TranslationRepository protected constructor() {
 
     private val translatorCache = ConcurrentHashMap<String, Translator>()
     private val cacheLock = Any()
@@ -31,7 +31,7 @@ class TranslationRepository private constructor() {
     /**
      * Translates the given text from a source language code to a target language code, returning a reactive Flow of TranslationState on Dispatchers.IO.
      */
-    fun translate(text: String, sourceLangCode: String, targetLangCode: String): Flow<TranslationState> = callbackFlow {
+    open fun translate(text: String, sourceLangCode: String, targetLangCode: String): Flow<TranslationState> = callbackFlow {
         try {
             send(TranslationState.Loading)
 
@@ -147,7 +147,7 @@ class TranslationRepository private constructor() {
     /**
      * Safely closes and releases all cached native ML Kit translator instances and clears the cache.
      */
-    fun close() {
+    open fun close() {
         synchronized(cacheLock) {
             translatorCache.values.forEach { translator ->
                 try {
