@@ -78,6 +78,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auralingo.ui.speech.SpeechViewModel
+import com.example.auralingo.R
+import androidx.compose.ui.res.stringResource
 import com.example.auralingo.ui.speech.TranscriptSegment
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
@@ -417,7 +419,7 @@ fun PulsingStatusIndicatorCard(
                     )
 
                     Text(
-                        text = if (isListening) "NEURAL STREAM ACTIVE" else "READY TO LISTEN",
+                        text = if (isListening) stringResource(R.string.neural_stream_active) else stringResource(R.string.ready_to_listen),
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.Bold,
                             color = if (isListening) NeonViolet else TextMuted,
@@ -430,9 +432,9 @@ fun PulsingStatusIndicatorCard(
 
                 Text(
                     text = if (isListening) {
-                        "Transcribing live in ${selectedLanguage.name} (${selectedLanguage.tag})"
+                        stringResource(R.string.transcribing_live, selectedLanguage.name, selectedLanguage.tag)
                     } else {
-                        "Select language and tap Start Recording"
+                        stringResource(R.string.select_language_and_start)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
@@ -548,7 +550,7 @@ fun TranscriptContainer(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "Tap 'Start Recording' to begin live speech transcription.",
+                            text = stringResource(R.string.tap_to_begin_recording),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontStyle = FontStyle.Italic,
                                 color = TextMuted,
@@ -677,12 +679,12 @@ fun RecordingControlBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Mic,
-                    contentDescription = "Start Recording",
+                    contentDescription = stringResource(R.string.start_recording),
                     tint = TextPrimary,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Start Recording",
+                    text = stringResource(R.string.start_recording),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
@@ -700,12 +702,12 @@ fun RecordingControlBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Stop,
-                    contentDescription = "Stop Recording",
+                    contentDescription = stringResource(R.string.stop_recording),
                     tint = TextPrimary,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Stop Recording",
+                    text = stringResource(R.string.stop_recording),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,

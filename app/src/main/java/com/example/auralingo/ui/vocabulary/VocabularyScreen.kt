@@ -51,11 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.auralingo.R
 import com.example.auralingo.ui.components.VocabularyFilterBar
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
@@ -108,14 +110,14 @@ fun VocabularyScreen(
         ) {
             // Intestazione
             Text(
-                text = "Vocabulary Bank",
+                text = stringResource(R.string.vocabulary_bank),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                 ),
             )
             Text(
-                text = "Saved words from live sessions and manual entries",
+                text = stringResource(R.string.saved_words_subtitle, uiState.savedWords.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
             )
@@ -137,7 +139,7 @@ fun VocabularyScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search saved terms...", color = TextMuted) },
+                placeholder = { Text(stringResource(R.string.search_vocabulary_hint), color = TextMuted) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,7 +176,7 @@ fun VocabularyScreen(
                             } else if (uiState.selectedLanguage != null || uiState.selectedPartOfSpeech != null) {
                                 "No vocabulary matches this filter combination."
                             } else {
-                                "Your vocabulary bank is empty.\nTap words during live sessions or add words manually!"
+                                stringResource(R.string.empty_vocabulary)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMuted,
@@ -193,7 +195,7 @@ fun VocabularyScreen(
                                     contentColor = TextPrimary,
                                 ),
                             ) {
-                                Text("Reset Filters", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.filter_clear_all), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -273,7 +275,7 @@ fun VocabularyScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Edit,
-                                                contentDescription = "Edit word",
+                                                contentDescription = stringResource(R.string.edit),
                                                 tint = NeonViolet,
                                                 modifier = Modifier.size(18.dp),
                                             )
@@ -285,7 +287,7 @@ fun VocabularyScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
-                                                contentDescription = "Delete word",
+                                                contentDescription = stringResource(R.string.delete),
                                                 tint = NeonPink,
                                                 modifier = Modifier.size(18.dp),
                                             )
@@ -302,7 +304,7 @@ fun VocabularyScreen(
                                         HorizontalDivider(color = CardBorder, thickness = 1.dp)
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            text = "Context Sentence:",
+                                            text = stringResource(R.string.context_sentence_label),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextMuted,
                                         )
@@ -336,7 +338,7 @@ fun VocabularyScreen(
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
-                contentDescription = "Add Word",
+                contentDescription = stringResource(R.string.add_word_title),
                 tint = TextPrimary,
                 modifier = Modifier.size(28.dp),
             )
@@ -387,14 +389,14 @@ fun VocabularyScreen(
             onDismissRequest = { viewModel.onDismissDeleteDialog() },
             title = {
                 Text(
-                    text = "Delete Word?",
+                    text = stringResource(R.string.delete_word_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = TextPrimary,
                 )
             },
             text = {
                 Text(
-                    text = "Are you sure you want to delete '${wordToDelete.originalWord}' from your vocabulary?",
+                    text = stringResource(R.string.delete_word_message, wordToDelete.originalWord),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                 )
@@ -402,12 +404,12 @@ fun VocabularyScreen(
             containerColor = SlateVioletSurface,
             confirmButton = {
                 TextButton(onClick = { viewModel.deleteWord(wordToDelete) }) {
-                    Text(text = "Delete", color = NeonPink, fontWeight = FontWeight.Bold)
+                    Text(text = stringResource(R.string.delete), color = NeonPink, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.onDismissDeleteDialog() }) {
-                    Text(text = "Cancel", color = TextSecondary)
+                    Text(text = stringResource(R.string.cancel), color = TextSecondary)
                 }
             },
         )

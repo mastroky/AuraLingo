@@ -3,9 +3,11 @@ package com.example.auralingo.ui.profile
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.auralingo.R
 import com.example.auralingo.data.auth.AuthRepository
 import com.example.auralingo.data.auth.UserProfile
 import com.example.auralingo.data.repository.VocabularyRepository
+import com.example.auralingo.ui.util.LocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,8 +28,8 @@ data class ProfileUiState(
     val distinctLanguagesCount: Int = 0,
     val hasUnsavedChanges: Boolean = false,
     val isSaving: Boolean = false,
-    val errorMessage: String? = null,
-    val successMessage: String? = null,
+    val errorMessageResId: Int? = null,
+    val successMessageResId: Int? = null,
 )
 
 /**
@@ -106,8 +108,8 @@ class ProfileViewModel(
         _uiState.update { currentState ->
             val updatedState = currentState.copy(
                 nickname = value,
-                errorMessage = null,
-                successMessage = null,
+                errorMessageResId = null,
+                successMessageResId = null,
             )
             val persisted = persistedProfile
             val hasChanges = if (persisted != null) {
@@ -125,8 +127,8 @@ class ProfileViewModel(
         _uiState.update { currentState ->
             val updatedState = currentState.copy(
                 nativeLanguageCode = code,
-                errorMessage = null,
-                successMessage = null,
+                errorMessageResId = null,
+                successMessageResId = null,
             )
             val persisted = persistedProfile
             val hasChanges = if (persisted != null) {
@@ -144,8 +146,8 @@ class ProfileViewModel(
         _uiState.update { currentState ->
             val updatedState = currentState.copy(
                 avatarUri = uri,
-                errorMessage = null,
-                successMessage = null,
+                errorMessageResId = null,
+                successMessageResId = null,
             )
             val persisted = persistedProfile
             val hasChanges = if (persisted != null) {
@@ -160,7 +162,7 @@ class ProfileViewModel(
     }
 
     fun clearMessages() {
-        _uiState.update { it.copy(errorMessage = null, successMessage = null) }
+        _uiState.update { it.copy(errorMessageResId = null, successMessageResId = null) }
     }
 
     /**
@@ -172,11 +174,11 @@ class ProfileViewModel(
         val langCode = currentState.nativeLanguageCode.trim().lowercase()
 
         if (cleanNickname.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Nickname cannot be empty.") }
+            _uiState.update { it.copy(errorMessageResId = R.string.err_nickname_empty) }
             return
         }
 
-        _uiState.update { it.copy(isSaving = true, errorMessage = null, successMessage = null) }
+        _uiState.update { it.copy(isSaving = true, errorMessageResId = null, successMessageResId = null) }
 
         viewModelScope.launch {
             val result = authRepository.updateProfile(
@@ -188,6 +190,7 @@ class ProfileViewModel(
 
             result.fold(
                 onSuccess = { updatedProfile ->
+                    LocaleManager.applyLocale(updatedProfile.nativeLanguageCode)
                     persistedProfile = updatedProfile
                     _uiState.update {
                         it.copy(
@@ -196,17 +199,17 @@ class ProfileViewModel(
                             nativeLanguageCode = updatedProfile.nativeLanguageCode,
                             avatarUri = updatedProfile.avatarUri,
                             hasUnsavedChanges = false,
-                            successMessage = "Profile updated successfully!",
-                            errorMessage = null,
+                            successMessageResId = R.string.success_profile_updated,
+                            errorMessageResId = null,
                         )
                     }
                 },
-                onFailure = { error ->
+                onFailure = { _ ->
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            errorMessage = error.message ?: "Failed to update profile. Please try again.",
-                            successMessage = null,
+                            errorMessageResId = R.string.err_profile_update_failed,
+                            successMessageResId = null,
                         )
                     }
                 },

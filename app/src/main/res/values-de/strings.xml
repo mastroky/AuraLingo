@@ -1,0 +1,127 @@
+<resources>
+    <string name="app_name">AuraLingo</string>
+    <string name="neural_lecture_engine">Neural Lecture Engine</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="confirm">Bestätigen</string>
+    <string name="close">Schließen</string>
+    <string name="save">Speichern</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="delete">Löschen</string>
+    <string name="success">Erfolg</string>
+    <string name="error">Fehler</string>
+
+    <string name="nav_live">Live</string>
+    <string name="nav_vocabulary">Wortschatz</string>
+    <string name="nav_review">Wiederholung</string>
+    <string name="nav_profile">Profil</string>
+
+    <string name="welcome_back">Willkommen zurück</string>
+    <string name="sign_in_subtitle">Melden Sie sich an, um Ihre Sprachreise fortzusetzen</string>
+    <string name="email_hint">E-Mail oder Benutzername</string>
+    <string name="password_hint">Passwort</string>
+    <string name="sign_in_button">Anmelden</string>
+    <string name="create_account_prompt">Kein Konto? Registrieren</string>
+    <string name="create_account_title">Konto Erstellen</string>
+    <string name="create_account_subtitle">Beginnen Sie Ihre persönliche mehrsprachige Reise</string>
+    <string name="nickname_hint">Benutzername</string>
+    <string name="native_language_label">Muttersprache</string>
+    <string name="sign_up_button">Registrieren</string>
+    <string name="already_have_account_prompt">Bereits ein Konto? Anmelden</string>
+
+    <string name="ready_to_listen">BEREIT ZUM ZUHÖREN</string>
+    <string name="neural_stream_active">NEURALER STREAM AKTIV</string>
+    <string name="start_recording">Aufnahme Starten</string>
+    <string name="stop_recording">Aufnahme Stoppen</string>
+    <string name="clear_transcript">Transkript Löschen</string>
+    <string name="clear_transcript_title">Transkript Löschen</string>
+    <string name="clear_transcript_message">Möchten Sie das gesamte gesammelte Transkript wirklich löschen?</string>
+    <string name="tap_to_begin_recording">Tippen Sie auf \'Aufnahme Starten\', um zu beginnen.</string>
+    <string name="select_language_and_start">Wählen Sie die Sprache und tippen Sie auf Aufnahme Starten</string>
+    <string name="transcribing_live">Live-Transkription in %1$s (%2$s)</string>
+    <string name="selected_term">AUSGEWÄHLTER BEGRIFF</string>
+    <string name="translating_on_device">Übersetzung auf dem Gerät...</string>
+    <string name="downloading_language_pack">Sprachpaket wird heruntergeladen...</string>
+    <string name="translation_notice">Übersetzungshinweis: %1$s. Sie können die Übersetzung unten manuell bearbeiten.</string>
+    <string name="translation_label">Übersetzung *</string>
+    <string name="category_pos_label">Kategorie / Wortart</string>
+    <string name="surrounding_context">KONTEXT</string>
+    <string name="translating_context">Satzkontext wird übersetzt...</string>
+    <string name="sentence_translation_label">Satzübersetzung:</string>
+    <string name="save_to_vocabulary">Im Wortschatz Speichern</string>
+    <string name="saving_to_vocabulary">Wird gespeichert...</string>
+    <string name="success_saved_word">Erfolgreich gespeichert \'%1$s\' (%2$s) im Wortschatz!</string>
+
+    <string name="vocabulary_bank">Wortschatz-Bank</string>
+    <string name="saved_words_subtitle">%1$d Wörter in Ihren neuronalen Sitzungen gespeichert</string>
+    <string name="search_vocabulary_hint">Wortschatz durchsuchen...</string>
+    <string name="all_languages">Alle Sprachen</string>
+    <string name="all_types">Alle Typen</string>
+    <string name="empty_vocabulary">Noch keine Wörter gespeichert.\nTippen Sie auf Wörter während Live-Sitzungen oder fügen Sie sie manuell hinzu!</string>
+    <string name="add_word_title">Neues Wort Hinzufügen</string>
+    <string name="original_word_label">Originalwort *</string>
+    <string name="translated_word_label">Übersetztes Wort *</string>
+    <string name="context_sentence_label">Kontextsatz (Optional)</string>
+    <string name="language_code_label">Sprachcode (z. B. es, en, it)</string>
+    <string name="edit_word_title">Wort Bearbeiten</string>
+    <string name="success_added_word">Erfolgreich hinzugefügt \'%1$s\' zum Wortschatz!</string>
+    <string name="success_updated_word">Wort erfolgreich aktualisiert!</string>
+    <string name="success_deleted_word">Wort erfolgreich gelöscht.</string>
+    <string name="delete_word_title">Wort Löschen?</string>
+    <string name="delete_word_message">Möchten Sie \'%1$s\' wirklich aus Ihrem Wortschatz löschen?</string>
+
+    <!-- Filters -->
+    <string name="filter_all">Alle</string>
+    <string name="filter_nouns">Nomen</string>
+    <string name="filter_verbs">Verben</string>
+    <string name="filter_adjectives">Adjektive</string>
+    <string name="filter_adverbs">Adverbien</string>
+    <string name="filter_phrases">Phrasen</string>
+    <string name="filter_other">Andere</string>
+    <string name="filter_clear_all">Alle Löschen</string>
+
+    <!-- Review Flashcards -->
+    <string name="active_recall_review">Aktive Wiederholung</string>
+    <string name="flashcard_subtitle">Üben Sie gespeicherten Wortschatz mit 3D-Karteikarten</string>
+    <string name="session_filters">SITZUNGSFILTER</string>
+    <string name="word_first_mode">Zuerst Wort</string>
+    <string name="translation_first_mode">Zuerst Übersetzung (Umgedrehte Karten)</string>
+    <string name="card_progress">Karte %1$d von %2$d</string>
+    <string name="cards_count">%1$d Karten</string>
+    <string name="review_stats_summary">Gemeistert: %1$d • Wiedergereiht: %2$d</string>
+    <string name="tap_to_flip">Zum Umdrehen tippen</string>
+    <string name="tap_to_flip_back">Zum Zurückdrehen tippen</string>
+    <string name="category_label">Kategorie: %1$s</string>
+    <string name="translation_face_header">ÜBERSETZUNG</string>
+    <string name="original_face_header">ORIGINALBEGRIFF</string>
+    <string name="review_again_button">Erneut Wiederholen</string>
+    <string name="got_it_button">Verstanden!</string>
+    <string name="session_completed_title">Sitzung Beendet</string>
+    <string name="session_completed_subtitle">Großartige Arbeit beim Wiederholen Ihres Wortschatzes!</string>
+    <string name="mastered_count">Gemeistert</string>
+    <string name="requeued_count">Wiedergereiht</string>
+    <string name="total_reviews">Gesamtwiederholungen</string>
+    <string name="restart_session">Sitzung Neustarten</string>
+    <string name="empty_review_deck">Keine Karteikarten entsprechen diesem Filter.</string>
+
+    <string name="user_profile">Benutzerprofil</string>
+    <string name="profile_subtitle">Kontodetails und Lernpräferenzen verwalten</string>
+    <string name="tap_to_change_avatar">Tippen, um das Profilbild zu ändern</string>
+    <string name="account_statistics">KONTODATEN &amp; STATISTIK</string>
+    <string name="email_address_readonly">E-Mail-Adresse (Schreibgeschützt)</string>
+    <string name="nickname_label">Benutzername</string>
+    <string name="email_label">E-Mail-Adresse</string>
+    <string name="native_language_title">Muttersprache</string>
+    <string name="native_language_subtitle">Wird als Zielsprache für Übersetzungen verwendet</string>
+    <string name="learning_stats_title">Lernstatistiken</string>
+    <string name="total_vocabulary_saved">Gesamter Wortschatz</string>
+    <string name="distinct_languages_practiced">Geübte Sprachen</string>
+    <string name="save_changes">Änderungen Speichern</string>
+    <string name="saving_changes">Wird gespeichert...</string>
+    <string name="logout">Abmelden</string>
+    <string name="logout_switch_profile">Abmelden / Profil Wechseln</string>
+    <string name="logout_dialog_title">Abmelden</string>
+    <string name="logout_dialog_message">Möchten Sie sich wirklich von Ihrem AuraLingo-Profil abmelden?</string>
+    <string name="success_profile_updated">Profil erfolgreich aktualisiert!</string>
+    <string name="err_profile_update_failed">Aktualisierung des Profils fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
+    <string name="err_nickname_empty">Der Benutzername darf nicht leer sein.</string>
+</resources>

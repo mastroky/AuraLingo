@@ -23,9 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.auralingo.R
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.GlowCyan
@@ -48,8 +50,9 @@ fun VocabularyFilterBar(
     modifier: Modifier = Modifier,
     onClearFilters: (() -> Unit)? = null,
 ) {
+    val allLabel = stringResource(R.string.filter_all)
     val languages = listOf(
-        null to "All",
+        null to allLabel,
         "es" to "Español 🇪🇸",
         "en" to "English 🇺🇸",
         "it" to "Italiano 🇮🇹",
@@ -58,13 +61,13 @@ fun VocabularyFilterBar(
     )
 
     val partsOfSpeech = listOf(
-        null to "All",
-        "noun" to "Nouns",
-        "verb" to "Verbs",
-        "adjective" to "Adjectives",
-        "adverb" to "Adverbs",
-        "phrase" to "Phrases",
-        "other" to "Other",
+        null to allLabel,
+        "noun" to stringResource(R.string.filter_nouns),
+        "verb" to stringResource(R.string.filter_verbs),
+        "adjective" to stringResource(R.string.filter_adjectives),
+        "adverb" to stringResource(R.string.filter_adverbs),
+        "phrase" to stringResource(R.string.filter_phrases),
+        "other" to stringResource(R.string.filter_other),
     )
 
     val isAnyFilterActive = (selectedLanguage != null) || (selectedPartOfSpeech != null)
@@ -128,7 +131,7 @@ fun VocabularyFilterBar(
                 InputChip(
                     selected = true,
                     onClick = { onClearFilters() },
-                    label = { Text("Clear All", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                    label = { Text(stringResource(R.string.filter_clear_all), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                     trailingIcon = {
                         Icon(
                             imageVector = Icons.Default.Close,

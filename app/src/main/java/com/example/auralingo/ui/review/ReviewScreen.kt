@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.auralingo.R
 import com.example.auralingo.data.local.VocabularyWord
 import com.example.auralingo.ui.components.VocabularyFilterBar
 import com.example.auralingo.ui.theme.CardBorder
@@ -83,6 +85,11 @@ fun ReviewScreen(
     var isFilterExpanded by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
+    val allLanguagesStr = stringResource(R.string.all_languages)
+    val allTypesStr = stringResource(R.string.all_types)
+    val wordFirstStr = stringResource(R.string.word_first_mode)
+    val translationFirstStr = stringResource(R.string.translation_first_mode)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -100,14 +107,14 @@ fun ReviewScreen(
             // Header & Unified Collapsible Filter Panel
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Active Recall Review",
+                    text = stringResource(R.string.active_recall_review),
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                     ),
                 )
                 Text(
-                    text = "Practice saved vocabulary with 3D smart flashcards",
+                    text = stringResource(R.string.flashcard_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -135,7 +142,7 @@ fun ReviewScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "SESSION FILTERS",
+                                    text = stringResource(R.string.session_filters),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.8.sp,
@@ -144,7 +151,7 @@ fun ReviewScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = buildFilterSummary(uiState.selectedLanguage, uiState.selectedPartOfSpeech, uiState.isReversed),
+                                    text = buildFilterSummary(uiState.selectedLanguage, uiState.selectedPartOfSpeech, uiState.isReversed, allLanguagesStr, allTypesStr, wordFirstStr, translationFirstStr),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextPrimary,
                                 )
@@ -161,7 +168,7 @@ fun ReviewScreen(
                                     border = androidx.compose.foundation.BorderStroke(1.dp, GlowCyan.copy(alpha = 0.4f)),
                                 ) {
                                     Text(
-                                        text = "${uiState.availableDeckCount} Cards",
+                                        text = stringResource(R.string.cards_count, uiState.availableDeckCount),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
@@ -218,7 +225,7 @@ fun ReviewScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Translation First (Reverse Cards)",
+                                        text = stringResource(R.string.translation_first_mode),
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             fontWeight = FontWeight.Medium,
                                         ),
@@ -259,12 +266,12 @@ fun ReviewScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Card ${uiState.currentIndex + 1} of ${uiState.totalCount}",
+                            text = stringResource(R.string.card_progress, uiState.currentIndex + 1, uiState.totalCount),
                             style = MaterialTheme.typography.labelMedium,
                             color = TextSecondary,
                         )
                         Text(
-                            text = "Mastered: ${uiState.knownCount} • Re-queued: ${uiState.toReviewCount}",
+                            text = stringResource(R.string.review_stats_summary, uiState.knownCount, uiState.toReviewCount),
                             style = MaterialTheme.typography.labelSmall,
                             color = GlowCyan,
                         )
@@ -297,7 +304,7 @@ fun ReviewScreen(
                         modifier = Modifier.padding(24.dp),
                     ) {
                         Text(
-                            text = "No flashcards match this filter combination.\nSelect 'All' or add new words to start training!",
+                            text = stringResource(R.string.empty_review_deck),
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMuted,
                             textAlign = TextAlign.Center,
@@ -312,7 +319,7 @@ fun ReviewScreen(
                                     contentColor = TextPrimary,
                                 ),
                             ) {
-                                Text("Reset Filters", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.filter_clear_all), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -363,7 +370,7 @@ fun ReviewScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Review Again", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.review_again_button), fontWeight = FontWeight.Bold)
                     }
 
                     Button(
@@ -384,7 +391,7 @@ fun ReviewScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Got It!", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.got_it_button), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -464,7 +471,7 @@ fun Interactive3DFlashcard(
                         )
                     }
                     Text(
-                        text = "Tap to Flip",
+                        text = stringResource(R.string.tap_to_flip),
                         style = MaterialTheme.typography.labelSmall,
                         color = TextMuted,
                     )
@@ -485,14 +492,14 @@ fun Interactive3DFlashcard(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    text = "Category: ${word.categoryTag}",
+                    text = stringResource(R.string.category_label, word.categoryTag),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                 )
             }
         } else {
             // Back Face: Shows translation (normal) or original word (reversed) + context sentence (Un-mirrored text)
-            val backHeader = if (!isReversed) "TRANSLATION" else "ORIGINAL TERM"
+            val backHeader = stringResource(R.string.translation_face_header)
             val rawBackMainText = if (!isReversed) word.translatedWord else word.originalWord
             val backMainText = rawBackMainText
                 .removePrefix("Translation: ")
@@ -546,7 +553,7 @@ fun Interactive3DFlashcard(
                 }
 
                 Text(
-                    text = "Tap to Flip Back",
+                    text = stringResource(R.string.tap_to_flip_back),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted,
                 )
@@ -597,7 +604,7 @@ fun SessionCompletedCard(
             }
 
             Text(
-                text = "Session Completed",
+                text = stringResource(R.string.session_completed_title),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
@@ -605,7 +612,7 @@ fun SessionCompletedCard(
             )
 
             Text(
-                text = "Great job reviewing your vocabulary deck!",
+                text = stringResource(R.string.session_completed_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
                 textAlign = TextAlign.Center,
@@ -619,17 +626,17 @@ fun SessionCompletedCard(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(text = "$knownCount", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = GlowCyan))
-                    Text(text = "Mastered", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text(text = stringResource(R.string.mastered_count), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(text = "$reviewCount", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = NeonPink))
-                    Text(text = "Re-queued", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text(text = stringResource(R.string.requeued_count), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(text = "$totalPracticed", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = NeonViolet))
-                    Text(text = "Total Reviews", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text(text = stringResource(R.string.total_reviews), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                 }
             }
 
@@ -648,7 +655,7 @@ fun SessionCompletedCard(
             ) {
                 Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Restart Session", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.restart_session), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -657,10 +664,18 @@ fun SessionCompletedCard(
 /**
  * Builds a friendly summary string of active session filters.
  */
-private fun buildFilterSummary(language: String?, partOfSpeech: String?, isReversed: Boolean): String {
-    val langLabel = language?.uppercase() ?: "All Languages"
-    val posLabel = partOfSpeech?.capitalize() ?: "All Types"
-    val modeLabel = if (isReversed) "Translation First" else "Word First"
+private fun buildFilterSummary(
+    language: String?,
+    partOfSpeech: String?,
+    isReversed: Boolean,
+    allLang: String,
+    allTypes: String,
+    wordFirst: String,
+    transFirst: String,
+): String {
+    val langLabel = language?.uppercase() ?: allLang
+    val posLabel = partOfSpeech?.capitalize() ?: allTypes
+    val modeLabel = if (isReversed) transFirst else wordFirst
     return "$langLabel • $posLabel • $modeLabel"
 }
 

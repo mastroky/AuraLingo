@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.auralingo.data.auth.AuthRepository
+import com.example.auralingo.ui.util.LocaleManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,6 +45,15 @@ class AuthViewModel(
     private val _uiState = MutableStateFlow(AuthUiState())
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    fun toggleAuthMode() {
+        _uiState.update {
+            it.copy(
+                isRegisterMode = !it.isRegisterMode,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun onNicknameChange(value: String) {
         _uiState.update { it.copy(nickname = value, errorMessage = null) }
     }
@@ -57,45 +67,39 @@ class AuthViewModel(
     }
 
     fun onNativeLanguageCodeChange(value: String) {
-        _uiState.update { it.copy(nativeLanguageCode = value, errorMessage = null) }
+        _uiState.update { it.copy(nativeLanguageCode = value.trim().lowercase(), errorMessage = null) }
     }
 
-    fun onAvatarUriChange(value: String?) {
-        _uiState.update { it.copy(avatarUri = value, errorMessage = null) }
+    fun onAvatarUriChange(uri: String?) {
+        _uiState.update { it.copy(avatarUri = uri, errorMessage = null) }
     }
 
     fun togglePasswordVisibility() {
         _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
     }
 
-    fun toggleAuthMode() {
-        _uiState.update {
-            it.copy(
-                isRegisterMode = !it.isRegisterMode,
-                errorMessage = null,
-                password = "",
-            )
-        }
-    }
-
-    fun clearErrorMessage() {
+    fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
 
     /**
-     * Valida i campi del modulo ed esegue il login o la registrazione tramite AuthRepository.
+     * Valida ed esegue l'invio del modulo di autenticazione (Registrazione o Login).
      */
     fun submitForm(onSuccess: () -> Unit = {}) {
         val currentState = _uiState.value
         val cleanEmailOrIdentifier = currentState.email.trim()
-        val cleanNickname = currentState.nickname.trim()
         val cleanPassword = currentState.password
-        val langCode = currentState.nativeLanguageCode.trim().lowercase()
 
         if (currentState.isRegisterMode) {
-            // Validazione modulo di registrazione
+            val cleanNickname = currentState.nickname.trim()
+            val langCode = currentState.nativeLanguageCode.trim().lowercase()
+
             if (cleanNickname.isBlank()) {
                 _uiState.update { it.copy(errorMessage = "Nickname cannot be empty.") }
+                return
+            }
+            if (cleanEmailOrIdentifier.isBlank()) {
+                _uiState.update { it.copy(errorMessage = "Email cannot be empty.") }
                 return
             }
             if (!isValidEmail(cleanEmailOrIdentifier)) {
@@ -121,7 +125,8 @@ class AuthViewModel(
                     avatarUri = currentState.avatarUri,
                 )
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { user ->
+                        LocaleManager.applyLocale(user.nativeLanguageCode)
                         _uiState.update { it.copy(isLoading = false, errorMessage = null) }
                         onSuccess()
                     },
@@ -153,7 +158,8 @@ class AuthViewModel(
                     password = cleanPassword,
                 )
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { user ->
+                        LocaleManager.applyLocale(user.nativeLanguageCode)
                         _uiState.update { it.copy(isLoading = false, errorMessage = null) }
                         onSuccess()
                     },

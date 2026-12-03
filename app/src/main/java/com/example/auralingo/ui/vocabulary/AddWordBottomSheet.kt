@@ -30,8 +30,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.auralingo.R
 import com.example.auralingo.ui.components.LanguageDropdownSelector
 import com.example.auralingo.ui.components.PartOfSpeechDropdownSelector
 import com.example.auralingo.ui.theme.CardBorder
@@ -77,7 +79,7 @@ fun AddWordBottomSheet(
         ) {
             // Intestazione Titolo
             Text(
-                text = "Add Vocabulary Word",
+                text = stringResource(R.string.add_word_title),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
@@ -88,7 +90,7 @@ fun AddWordBottomSheet(
             OutlinedTextField(
                 value = originalWord,
                 onValueChange = { originalWord = it },
-                label = { Text("Original Word *", color = TextSecondary) },
+                label = { Text(stringResource(R.string.original_word_label), color = TextSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -106,7 +108,7 @@ fun AddWordBottomSheet(
             OutlinedTextField(
                 value = translation,
                 onValueChange = { translation = it },
-                label = { Text("Translation *", color = TextSecondary) },
+                label = { Text(stringResource(R.string.translated_word_label), color = TextSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -124,7 +126,7 @@ fun AddWordBottomSheet(
             OutlinedTextField(
                 value = contextSentence,
                 onValueChange = { contextSentence = it },
-                label = { Text("Context Sentence (Optional)", color = TextSecondary) },
+                label = { Text(stringResource(R.string.context_sentence_label), color = TextSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -147,14 +149,14 @@ fun AddWordBottomSheet(
                     selectedLanguageCode = languageCode,
                     onLanguageSelected = { languageCode = it },
                     modifier = Modifier.weight(1f),
-                    label = "Language",
+                    label = stringResource(R.string.native_language_label),
                 )
 
                 PartOfSpeechDropdownSelector(
                     selectedKey = partOfSpeech,
                     onSelected = { partOfSpeech = it },
                     modifier = Modifier.weight(1f),
-                    label = "Part of Speech",
+                    label = stringResource(R.string.category_pos_label),
                 )
             }
 
@@ -184,7 +186,7 @@ fun AddWordBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Save Word",
+                    text = stringResource(R.string.save),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
