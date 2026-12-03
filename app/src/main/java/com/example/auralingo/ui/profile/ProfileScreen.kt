@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.auralingo.R
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.GlowCyan
@@ -136,7 +138,7 @@ fun ProfileScreen(
         ) {
             // Intestazione Titolo Schermata
             Text(
-                text = "User Profile",
+                text = stringResource(R.string.user_profile),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
@@ -144,7 +146,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = "Manage your account settings and vocabulary statistics",
+                text = stringResource(R.string.profile_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
                 modifier = Modifier.fillMaxWidth(),
@@ -210,13 +212,13 @@ fun ProfileScreen(
             }
 
             Text(
-                text = "Tap to change profile picture",
+                text = stringResource(R.string.tap_to_change_avatar),
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted,
             )
 
             // Banner del messaggio di errore
-            if (uiState.errorMessage != null) {
+            uiState.errorMessageResId?.let { errRes ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -226,7 +228,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(
-                        text = uiState.errorMessage!!,
+                        text = stringResource(errRes),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = TextPrimary,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -236,7 +238,7 @@ fun ProfileScreen(
             }
 
             // Banner di conferma salvataggio
-            if (uiState.successMessage != null) {
+            uiState.successMessageResId?.let { succRes ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,7 +248,7 @@ fun ProfileScreen(
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(
-                        text = uiState.successMessage!!,
+                        text = stringResource(succRes),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = TextPrimary,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -270,7 +272,7 @@ fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "ACCOUNT STATISTICS",
+                        text = stringResource(R.string.account_statistics),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
@@ -300,7 +302,7 @@ fun ProfileScreen(
                                 )
                             }
                             Text(
-                                text = "Saved Words",
+                                text = stringResource(R.string.total_vocabulary_saved),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted,
                             )
@@ -324,7 +326,7 @@ fun ProfileScreen(
                                 )
                             }
                             Text(
-                                text = "Languages Studied",
+                                text = stringResource(R.string.distinct_languages_practiced),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted,
                             )
@@ -338,7 +340,7 @@ fun ProfileScreen(
                 value = uiState.email,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Email Address (Read-only)", color = TextSecondary) },
+                label = { Text(stringResource(R.string.email_address_readonly), color = TextSecondary) },
                 leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = TextMuted) },
                 trailingIcon = { Icon(Icons.Default.Lock, contentDescription = "Non-editable", tint = TextMuted) },
                 singleLine = true,
@@ -358,7 +360,7 @@ fun ProfileScreen(
             OutlinedTextField(
                 value = uiState.nickname,
                 onValueChange = { viewModel.onNicknameChange(it) },
-                label = { Text("Nickname", color = TextSecondary) },
+                label = { Text(stringResource(R.string.nickname_label), color = TextSecondary) },
                 leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = NeonViolet) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -383,7 +385,7 @@ fun ProfileScreen(
                     value = currentLanguageSelected.label,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Native Language", color = TextSecondary) },
+                    label = { Text(stringResource(R.string.native_language_title), color = TextSecondary) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isLanguageDropdownExpanded) },
                     modifier = Modifier
                         .menuAnchor()
@@ -456,7 +458,7 @@ fun ProfileScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Save Changes",
+                        text = stringResource(R.string.save_changes),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                 }
@@ -483,7 +485,7 @@ fun ProfileScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Log Out / Switch Profile",
+                    text = stringResource(R.string.logout_switch_profile),
                     fontWeight = FontWeight.Bold,
                 )
             }

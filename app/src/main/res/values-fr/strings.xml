@@ -36,6 +36,8 @@
     <string name="clear_transcript_title">Effacer la Transcription</string>
     <string name="clear_transcript_message">Voulez-vous vraiment effacer toute la transcription accumulée ?</string>
     <string name="tap_to_begin_recording">Appuyez sur \'Démarrer l\'Enregistrement\' pour commencer.</string>
+    <string name="select_language_and_start">Sélectionnez la langue et appuyez sur Démarrer l\'Enregistrement</string>
+    <string name="transcribing_live">Transcription en direct en %1$s (%2$s)</string>
     <string name="selected_term">TERME SÉLECTIONNÉ</string>
     <string name="translating_on_device">Traduction sur l\'appareil...</string>
     <string name="downloading_language_pack">Téléchargement du pack de langue...</string>
@@ -43,6 +45,8 @@
     <string name="translation_label">Traduction *</string>
     <string name="category_pos_label">Catégorie / Partie du discours</string>
     <string name="surrounding_context">CONTEXTE</string>
+    <string name="translating_context">Traduction du contexte de la phrase...</string>
+    <string name="sentence_translation_label">Traduction de la phrase :</string>
     <string name="save_to_vocabulary">Enregistrer dans le Vocabulaire</string>
     <string name="saving_to_vocabulary">Enregistrement...</string>
     <string name="success_saved_word">Enregistré avec succès \'%1$s\' (%2$s) dans le vocabulaire !</string>
@@ -62,12 +66,26 @@
     <string name="success_added_word">Ajouté avec succès \'%1$s\' au vocabulaire !</string>
     <string name="success_updated_word">Mot mis à jour avec succès !</string>
     <string name="success_deleted_word">Mot supprimé avec succès.</string>
+    <string name="delete_word_title">Supprimer le Mot ?</string>
+    <string name="delete_word_message">Voulez-vous vraiment supprimer \'%1$s\' de votre vocabulaire ?</string>
+
+    <!-- Filters -->
+    <string name="filter_all">Tous</string>
+    <string name="filter_nouns">Noms</string>
+    <string name="filter_verbs">Verbes</string>
+    <string name="filter_adjectives">Adjectifs</string>
+    <string name="filter_adverbs">Adverbes</string>
+    <string name="filter_phrases">Phrases</string>
+    <string name="filter_other">Autre</string>
+    <string name="filter_clear_all">Tout Effacer</string>
 
     <string name="active_recall_review">Révision Active</string>
     <string name="flashcard_subtitle">Pratiquez votre vocabulaire avec des flashcards 3D</string>
     <string name="session_filters">FILTRES DE SESSION</string>
+    <string name="word_first_mode">Mot d\'abord</string>
     <string name="translation_first_mode">Traduction d\'abord (Cartes Inversées)</string>
     <string name="card_progress">Carte %1$d sur %2$d</string>
+    <string name="cards_count">%1$d Cartes</string>
     <string name="review_stats_summary">Maîtrisées : %1$d • Remises en file : %2$d</string>
     <string name="tap_to_flip">Appuyer pour retourner</string>
     <string name="tap_to_flip_back">Appuyer pour remettre</string>
@@ -86,6 +104,9 @@
 
     <string name="user_profile">Profil Utilisateur</string>
     <string name="profile_subtitle">Gérer les détails du compte et préférences</string>
+    <string name="tap_to_change_avatar">Appuyer pour changer la photo de profil</string>
+    <string name="account_statistics">STATISTIQUES DU COMPTE</string>
+    <string name="email_address_readonly">Adresse E-mail (Lecture seule)</string>
     <string name="nickname_label">Pseudo</string>
     <string name="email_label">Adresse E-mail</string>
     <string name="native_language_title">Langue Maternelle</string>
@@ -96,7 +117,10 @@
     <string name="save_changes">Enregistrer les Modifications</string>
     <string name="saving_changes">Enregistrement...</string>
     <string name="logout">Se Déconnecter</string>
+    <string name="logout_switch_profile">Se Déconnecter / Changer de Profil</string>
     <string name="logout_dialog_title">Se Déconnecter</string>
     <string name="logout_dialog_message">Voulez-vous vraiment vous déconnecter de votre profil AuraLingo ?</string>
     <string name="success_profile_updated">Profil mis à jour avec succès !</string>
+    <string name="err_profile_update_failed">Échec de la mise à jour du profil. Veuillez réessayer.</string>
+    <string name="err_nickname_empty">Le pseudo ne peut pas être vide.</string>
 </resources>

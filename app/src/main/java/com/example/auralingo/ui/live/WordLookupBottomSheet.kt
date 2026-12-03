@@ -34,10 +34,12 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.auralingo.R
 import com.example.auralingo.data.repository.TranslationState
 import com.example.auralingo.ui.components.PartOfSpeechDropdownSelector
 import com.example.auralingo.ui.theme.CardBorder
@@ -95,7 +97,7 @@ fun WordLookupBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "SELECTED TERM",
+                    text = stringResource(R.string.selected_term),
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -137,7 +139,7 @@ fun WordLookupBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), color = NeonViolet, strokeWidth = 2.dp)
-                        Text(text = "Translating term on-device...", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        Text(text = stringResource(R.string.translating_on_device), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                 }
                 is TranslationState.DownloadingModel -> {
@@ -146,12 +148,12 @@ fun WordLookupBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), color = NeonViolet, strokeWidth = 2.dp)
-                        Text(text = "Downloading language pack model...", style = MaterialTheme.typography.bodySmall, color = NeonViolet)
+                        Text(text = stringResource(R.string.downloading_language_pack), style = MaterialTheme.typography.bodySmall, color = NeonViolet)
                     }
                 }
                 is TranslationState.Error -> {
                     Text(
-                        text = "Translation notice: ${translationState.message}. You may edit the translation manually below.",
+                        text = stringResource(R.string.translation_notice, translationState.message),
                         style = MaterialTheme.typography.bodySmall,
                         color = NeonPink,
                     )
@@ -165,7 +167,7 @@ fun WordLookupBottomSheet(
             OutlinedTextField(
                 value = editableTranslation,
                 onValueChange = onTranslationChanged,
-                label = { Text("Translation *", color = TextSecondary) },
+                label = { Text(stringResource(R.string.translation_label), color = TextSecondary) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -184,12 +186,12 @@ fun WordLookupBottomSheet(
                 selectedKey = partOfSpeech,
                 onSelected = onPartOfSpeechChanged,
                 modifier = Modifier.fillMaxWidth(),
-                label = "Category / Part of Speech",
+                label = stringResource(R.string.category_pos_label),
             )
 
             // Etichetta e scheda del contesto di frase delimitato
             Text(
-                text = "SURROUNDING CONTEXT",
+                text = stringResource(R.string.surrounding_context),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -223,11 +225,11 @@ fun WordLookupBottomSheet(
                             modifier = Modifier.padding(top = 4.dp),
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(14.dp), color = GlowCyan, strokeWidth = 1.8.dp)
-                            Text(text = "Translating sentence context...", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                            Text(text = stringResource(R.string.translating_context), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
                     } else if (contextTranslation.isNotBlank()) {
                         HorizontalDivider(color = CardBorder, thickness = 1.dp, modifier = Modifier.padding(vertical = 4.dp))
-                        Text(text = "Sentence Translation:", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        Text(text = stringResource(R.string.sentence_translation_label), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         Text(
                             text = "\"$contextTranslation\"",
                             style = MaterialTheme.typography.bodyMedium.copy(
@@ -262,7 +264,7 @@ fun WordLookupBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isSaving) "Saving to Vocabulary..." else "Save to Vocabulary",
+                    text = if (isSaving) stringResource(R.string.saving_to_vocabulary) else stringResource(R.string.save_to_vocabulary),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
