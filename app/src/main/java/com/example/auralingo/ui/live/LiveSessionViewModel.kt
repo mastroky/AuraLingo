@@ -81,6 +81,10 @@ class LiveSessionViewModel(
                 val normalizedNative = nativeLang.substringBefore("-").lowercase()
                 _userNativeLanguage.value = normalizedNative
 
+                _lookupState.update { current ->
+                    current.copy(targetLanguageCode = normalizedNative)
+                }
+
                 val filtered = SupportedLanguages.filter { option ->
                     val optionIso = option.tag.substringBefore("-").lowercase()
                     optionIso != normalizedNative
