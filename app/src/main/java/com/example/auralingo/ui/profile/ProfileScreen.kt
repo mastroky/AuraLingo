@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.auralingo.R
+import com.example.auralingo.ui.speech.SpeechViewModel
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.GlowCyan
@@ -97,6 +98,7 @@ private val NativeLanguageOptions = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
+    speechViewModel: SpeechViewModel = viewModel(),
     viewModel: ProfileViewModel = viewModel(),
     modifier: Modifier = Modifier,
 ) {
@@ -468,7 +470,10 @@ fun ProfileScreen(
 
             // Pulsante di Azione Sessione: Disconnetti / Cambia Profilo
             OutlinedButton(
-                onClick = { viewModel.logout() },
+                onClick = {
+                    speechViewModel.stopListening()
+                    viewModel.logout()
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),

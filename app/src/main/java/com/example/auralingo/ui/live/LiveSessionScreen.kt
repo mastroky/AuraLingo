@@ -54,9 +54,10 @@ fun LiveSessionScreen(
     val lookupState by liveSessionViewModel.lookupState.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Schermata principale di trascrizione
+        // Schermata principale di trascrizione con liveSessionViewModel passato esplicitamente
         TranscriptionScreen(
             viewModel = speechViewModel,
+            liveSessionViewModel = liveSessionViewModel,
             onWordClick = { word, fullText, languageCode, wordIndexHint ->
                 liveSessionViewModel.onWordSelected(word, fullText, languageCode, wordIndexHint)
             },

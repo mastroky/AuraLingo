@@ -16,8 +16,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +66,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -78,11 +80,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.auralingo.ui.speech.SpeechViewModel
 import com.example.auralingo.R
-import androidx.compose.ui.res.stringResource
+import com.example.auralingo.ui.speech.SpeechViewModel
 import com.example.auralingo.ui.speech.TranscriptSegment
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
@@ -126,17 +130,32 @@ fun TranscriptionScreen(
     onWordClick: (word: String, fullText: String, languageCode: String, wordIndexHint: Int) -> Unit = { _, _, _, _ -> },
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val selectedLangTag by liveSessionViewModel.selectedLanguage.collectAsStateWithLifecycle()
     val availableLangs by liveSessionViewModel.availableTranscriptionLanguages.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+
+    // Interrompe il microfono quando l'app va in background o cambia scheda
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.stopListening()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.stopListening()
+        }
+    }
 
     val selectedLanguage = availableLangs.find { it.tag.equals(selectedLangTag, ignoreCase = true) }
         ?: SupportedLanguages.find { it.tag.equals(selectedLangTag, ignoreCase = true) }
         ?: availableLangs.firstOrNull()
         ?: SupportedLanguages.first()
 
-    // Sync speechViewModel language when liveSessionViewModel selectedLanguage changes
+    // Sincronizza la lingua del motore di trascrizione
     LaunchedEffect(selectedLangTag) {
         viewModel.setLanguage(selectedLangTag)
     }
@@ -241,7 +260,7 @@ fun TranscriptionScreen(
 @Composable
 fun LanguageSelectorBar(
     selectedLanguage: LanguageOption,
-    availableLanguages: List<LanguageOption>,
+    availableLanguages: List<LanguageOption> = SupportedLanguages,
     onLanguageSelected: (LanguageOption) -> Unit,
     isListening: Boolean,
 ) {
@@ -266,14 +285,14 @@ fun LanguageSelectorBar(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.aura_icon_trasparente),
-                    contentDescription = "AuraLingo Logo",
+                    contentDescription = stringResource(R.string.logo_content_desc),
                     modifier = Modifier.size(38.dp),
                     contentScale = ContentScale.Fit,
                 )
             }
             Column {
                 Text(
-                    text = "AuraLingo",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
@@ -281,7 +300,7 @@ fun LanguageSelectorBar(
                     ),
                 )
                 Text(
-                    text = "Neural Lecture Engine",
+                    text = stringResource(R.string.neural_lecture_engine),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -315,7 +334,7 @@ fun LanguageSelectorBar(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     ),
                 )
 
@@ -563,13 +582,18 @@ fun TranscriptContainer(
                         )
                     }
                 } else {
-                    val annotatedString = buildAnnotatedString {
-                        val activeSegments = if (segments.isNotEmpty()) {
-                            segments
+                    // Aggiunge il testo parziale live come segmento finale a trailing
+                    val activeSegments = if (segments.isNotEmpty()) {
+                        if (partialText.isNotBlank()) {
+                            segments + TranscriptSegment(text = partialText, languageCode = fallbackLanguageCode)
                         } else {
-                            listOf(com.example.auralingo.ui.speech.TranscriptSegment(text = fullCombinedText, languageCode = fallbackLanguageCode))
+                            segments
                         }
+                    } else {
+                        listOf(TranscriptSegment(text = fullCombinedText, languageCode = fallbackLanguageCode))
+                    }
 
+                    val annotatedString = buildAnnotatedString {
                         activeSegments.forEachIndexed { segIndex, seg ->
                             val segLang = seg.languageCode.ifBlank { fallbackLanguageCode }
                             val words = seg.text.split(Regex("\\s+"))
@@ -596,6 +620,7 @@ fun TranscriptContainer(
                         }
                     }
 
+                    // Passa il testo dello specifico segmento toccato (clickedSegment.text) invece dell'intero fullCombinedText
                     ClickableText(
                         text = annotatedString,
                         style = TextStyle(
@@ -607,10 +632,16 @@ fun TranscriptContainer(
                             annotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
                                 .firstOrNull()?.let { annotation ->
                                     val parts = annotation.item.split(":", limit = 4)
+                                    val segIndex = parts.getOrNull(0)?.toIntOrNull() ?: 0
                                     val indexHint = parts.getOrNull(1)?.toIntOrNull() ?: 0
                                     val segLang = parts.getOrNull(2) ?: fallbackLanguageCode
                                     val rawWord = parts.getOrNull(3) ?: ""
-                                    onWordClick(rawWord, fullCombinedText, segLang, indexHint)
+
+                                    val clickedSegment = activeSegments.getOrNull(segIndex)
+                                    val segmentText = clickedSegment?.text ?: fullCombinedText
+                                    val actualLang = clickedSegment?.languageCode ?: segLang
+
+                                    onWordClick(rawWord, segmentText, actualLang, indexHint)
                                 }
                         },
                     )
@@ -747,7 +778,7 @@ fun ClearConfirmationDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Clear Transcript",
+                text = stringResource(R.string.clear_transcript_title),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
@@ -756,7 +787,7 @@ fun ClearConfirmationDialog(
         },
         text = {
             Text(
-                text = "Are you sure you want to clear the entire accumulated transcript?",
+                text = stringResource(R.string.clear_transcript_message),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = TextSecondary,
                 ),
@@ -764,12 +795,12 @@ fun ClearConfirmationDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = "Clear", color = NeonPink, fontWeight = FontWeight.Bold)
+                Text(text = stringResource(R.string.delete), color = NeonPink, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = TextMuted)
+                Text(text = stringResource(R.string.cancel), color = TextMuted)
             }
         },
         containerColor = SlateVioletSurface,

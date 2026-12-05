@@ -46,11 +46,26 @@ data class FlashcardUiState(
 /**
  * ViewModel managing flashcards and active recall training session progression reactively from the Room database.
  */
-class ReviewViewModel(application: Application) : AndroidViewModel(application) {
+class ReviewViewModel(
+    application: Application,
+    private val repository: VocabularyRepository,
+) : AndroidViewModel(application) {
 
-    private val repository: VocabularyRepository by lazy {
-        VocabularyRepository(application)
-    }
+    /**
+     * Costruttore legato a uno specifico ID utente proprietario.
+     */
+    constructor(application: Application, userId: Long) : this(
+        application = application,
+        repository = VocabularyRepository(context = application, ownerUserId = userId),
+    )
+
+    /**
+     * Costruttore secondario per la compatibilità con AndroidViewModelFactory predefinito.
+     */
+    constructor(application: Application) : this(
+        application = application,
+        repository = VocabularyRepository(application),
+    )
 
     private val _selectedLanguage = MutableStateFlow<String?>(null)
     val selectedLanguage: StateFlow<String?> = _selectedLanguage.asStateFlow()

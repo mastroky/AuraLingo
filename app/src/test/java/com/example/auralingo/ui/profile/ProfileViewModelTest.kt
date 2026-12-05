@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Looper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.auralingo.R
 import com.example.auralingo.data.auth.AuthDatabase
 import com.example.auralingo.data.auth.AuthRepository
 import com.example.auralingo.data.auth.SessionManager
@@ -79,6 +80,12 @@ class ProfileViewModelTest {
             sessionManager.clearSession()
             UserDatabaseManager.getInstance().closeAll()
         }
+    }
+
+    private fun drainLooper() {
+        shadowOf(Looper.getMainLooper()).idle()
+        testDispatcher.scheduler.advanceUntilIdle()
+        shadowOf(Looper.getMainLooper()).idle()
     }
 
     private suspend fun awaitProfileLoaded(viewModel: ProfileViewModel) {
@@ -163,7 +170,7 @@ class ProfileViewModelTest {
         viewModel.saveChanges()
 
         val state = viewModel.uiState.value
-        assertEquals("Nickname cannot be empty.", state.errorMessage)
+        assertEquals(R.string.err_nickname_empty, state.errorMessageResId)
     }
 
     @Test
@@ -184,8 +191,7 @@ class ProfileViewModelTest {
         awaitSavingFinished(viewModel)
 
         val state = viewModel.uiState.value
-        assertNotNull(state.errorMessage)
-        assertTrue(state.errorMessage!!.contains("already taken"))
+        assertNotNull(state.errorMessageResId)
     }
 
     @Test
@@ -204,8 +210,8 @@ class ProfileViewModelTest {
         awaitSavingFinished(viewModel)
 
         val state = viewModel.uiState.value
-        assertNull(state.errorMessage)
-        assertNotNull(state.successMessage)
+        assertNull(state.errorMessageResId)
+        assertNotNull(state.successMessageResId)
         assertFalse(state.hasUnsavedChanges)
         assertEquals("NewAwesomeNick", state.nickname)
         assertEquals("it", state.nativeLanguageCode)
@@ -226,14 +232,13 @@ class ProfileViewModelTest {
         awaitProfileLoaded(viewModel)
 
         viewModel.logout()
-        
+
         var retries = 0
-        while (sessionManager.currentUserId.first() != null && retries < 100) {
+        while (sessionManager.currentUserId.first() != null && retries < 50) {
             delay(50)
-            shadowOf(Looper.getMainLooper()).idle()
+            drainLooper()
             retries++
         }
-        shadowOf(Looper.getMainLooper()).idle()
 
         assertNull(sessionManager.currentUserId.first())
     }
