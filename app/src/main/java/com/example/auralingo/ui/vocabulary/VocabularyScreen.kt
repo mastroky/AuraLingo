@@ -35,8 +35,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,7 @@ import com.example.auralingo.R
 import com.example.auralingo.ui.components.VocabularyFilterBar
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
+import com.example.auralingo.ui.theme.GlowCyan
 import com.example.auralingo.ui.theme.NeonIndigo
 import com.example.auralingo.ui.theme.NeonPink
 import com.example.auralingo.ui.theme.NeonViolet
@@ -79,15 +83,28 @@ fun VocabularyScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     var searchQuery by remember { mutableStateOf("") }
     var expandedId by remember { mutableStateOf<Int?>(null) }
     var showAddWordSheet by remember { mutableStateOf(false) }
 
-    // Osserva i messaggi di conferma e mostra la Snackbar M3
+    // Osserva i messaggi di conferma e mostra la Snackbar M3 con Undo
     LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
+        uiState.successMessage?.let { messageKey ->
+            val displayMessage = when (messageKey) {
+                "msg_word_deleted" -> context.getString(R.string.msg_word_deleted)
+                "msg_word_restored" -> context.getString(R.string.msg_word_restored)
+                else -> messageKey
+            }
+            val result = snackbarHostState.showSnackbar(
+                message = displayMessage,
+                actionLabel = if (messageKey == "msg_word_deleted") context.getString(R.string.action_undo) else null,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed && messageKey == "msg_word_deleted") {
+                viewModel.undoDelete()
+            }
             viewModel.clearSuccessMessage()
         }
     }
@@ -255,17 +272,27 @@ fun VocabularyScreen(
                                     // Badge categoria e pulsanti azione Modifica / Elimina
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         Surface(
                                             color = SlateVioletSurface,
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = androidx.compose.foundation.BorderStroke(1.dp, NeonViolet.copy(alpha = 0.6f)),
                                         ) {
+                                            val parts = item.categoryTag.split("•")
+                                            val langPart = parts.getOrNull(0)?.trim() ?: item.languageCode
+                                            val posPart = parts.getOrNull(1)?.trim() ?: item.partOfSpeech
+                                            val localizedPos = getLocalizedPosLabel(posPart)
+                                            val displayTag = "$langPart • $localizedPos"
+
                                             Text(
-                                                text = item.categoryTag,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = TextSecondary,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                text = displayTag,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 13.sp,
+                                                ),
+                                                color = GlowCyan,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                             )
                                         }
 
@@ -413,5 +440,17 @@ fun VocabularyScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+fun getLocalizedPosLabel(pos: String): String {
+    return when (pos.trim().lowercase()) {
+        "noun" -> stringResource(R.string.pos_noun)
+        "verb" -> stringResource(R.string.pos_verb)
+        "adjective" -> stringResource(R.string.pos_adjective)
+        "adverb" -> stringResource(R.string.pos_adverb)
+        "phrase" -> stringResource(R.string.pos_phrase)
+        else -> stringResource(R.string.pos_other)
     }
 }

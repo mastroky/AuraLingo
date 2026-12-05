@@ -127,7 +127,7 @@ class AuthViewModel(
                 result.fold(
                     onSuccess = { user ->
                         LocaleManager.applyLocale(user.nativeLanguageCode)
-                        _uiState.update { it.copy(isLoading = false, errorMessage = null) }
+                        _uiState.update { AuthUiState() }
                         onSuccess()
                     },
                     onFailure = { error ->
@@ -160,7 +160,7 @@ class AuthViewModel(
                 result.fold(
                     onSuccess = { user ->
                         LocaleManager.applyLocale(user.nativeLanguageCode)
-                        _uiState.update { it.copy(isLoading = false, errorMessage = null) }
+                        _uiState.update { AuthUiState() }
                         onSuccess()
                     },
                     onFailure = { error ->

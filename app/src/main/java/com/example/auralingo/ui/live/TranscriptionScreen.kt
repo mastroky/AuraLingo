@@ -564,22 +564,34 @@ fun TranscriptContainer(
                     }
                 } else {
                     val annotatedString = buildAnnotatedString {
-                        val words = fullCombinedText.split(Regex("\\s+"))
-                        words.forEachIndexed { index, word ->
-                            val cleanWord = word.trim()
-                            if (cleanWord.isNotEmpty()) {
-                                pushStringAnnotation(tag = "WORD_TAG", annotation = "$index:$cleanWord")
-                                withStyle(
-                                    style = SpanStyle(
-                                        color = TextPrimary,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Normal,
-                                    ),
-                                ) {
-                                    append(cleanWord)
+                        val activeSegments = if (segments.isNotEmpty()) {
+                            segments
+                        } else {
+                            listOf(com.example.auralingo.ui.speech.TranscriptSegment(text = fullCombinedText, languageCode = fallbackLanguageCode))
+                        }
+
+                        activeSegments.forEachIndexed { segIndex, seg ->
+                            val segLang = seg.languageCode.ifBlank { fallbackLanguageCode }
+                            val words = seg.text.split(Regex("\\s+"))
+                            words.forEachIndexed { wordIndex, word ->
+                                val cleanWord = word.trim()
+                                if (cleanWord.isNotEmpty()) {
+                                    pushStringAnnotation(tag = "WORD_TAG", annotation = "$segIndex:$wordIndex:$segLang:$cleanWord")
+                                    withStyle(
+                                        style = SpanStyle(
+                                            color = TextPrimary,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Normal,
+                                        ),
+                                    ) {
+                                        append(cleanWord)
+                                    }
+                                    pop()
+                                    append(" ")
                                 }
-                                pop()
-                                append(" ")
+                            }
+                            if (segIndex < activeSegments.size - 1) {
+                                append("\n\n")
                             }
                         }
                     }
@@ -594,10 +606,11 @@ fun TranscriptContainer(
                         onClick = { offset ->
                             annotatedString.getStringAnnotations(tag = "WORD_TAG", start = offset, end = offset)
                                 .firstOrNull()?.let { annotation ->
-                                    val parts = annotation.item.split(":", limit = 2)
-                                    val indexHint = parts.getOrNull(0)?.toIntOrNull() ?: 0
-                                    val rawWord = parts.getOrNull(1) ?: ""
-                                    onWordClick(rawWord, fullCombinedText, fallbackLanguageCode, indexHint)
+                                    val parts = annotation.item.split(":", limit = 4)
+                                    val indexHint = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                                    val segLang = parts.getOrNull(2) ?: fallbackLanguageCode
+                                    val rawWord = parts.getOrNull(3) ?: ""
+                                    onWordClick(rawWord, fullCombinedText, segLang, indexHint)
                                 }
                         },
                     )

@@ -18,22 +18,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auralingo.R
 import com.example.auralingo.ui.live.LiveSessionScreen
 import com.example.auralingo.ui.profile.ProfileScreen
+import com.example.auralingo.ui.profile.ProfileViewModel
 import com.example.auralingo.ui.review.ReviewScreen
+import com.example.auralingo.ui.review.ReviewViewModel
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.NeonViolet
 import com.example.auralingo.ui.theme.ObsidianDark
 import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextMuted
 import com.example.auralingo.ui.vocabulary.VocabularyScreen
+import com.example.auralingo.ui.vocabulary.VocabularyViewModel
 
 sealed class Screen(val route: String, val titleResId: Int, val icon: ImageVector) {
     object Live : Screen("live", R.string.nav_live, Icons.Default.Mic)
@@ -46,14 +50,15 @@ sealed class Screen(val route: String, val titleResId: Int, val icon: ImageVecto
  * Shell principale dell'applicazione con barra di navigazione inferiore Material 3 che ospita Live, Vocabulary, Review e Profile.
  */
 @Composable
-fun MainScreen() {
+fun MainScreen(userId: Long) {
     val items = listOf(
         Screen.Live,
         Screen.Vocabulary,
         Screen.Review,
         Screen.Profile,
     )
-    var selectedScreen by remember { mutableStateOf<Screen>(Screen.Live) }
+    var selectedRoute by rememberSaveable { mutableStateOf(Screen.Live.route) }
+    val selectedScreen = items.firstOrNull { it.route == selectedRoute } ?: Screen.Live
 
     Scaffold(
         bottomBar = {
@@ -68,7 +73,7 @@ fun MainScreen() {
                         icon = { Icon(screen.icon, contentDescription = title) },
                         label = { Text(title) },
                         selected = selected,
-                        onClick = { selectedScreen = screen },
+                        onClick = { selectedRoute = screen.route },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = NeonViolet,
                             unselectedIconColor = TextMuted,
@@ -88,10 +93,13 @@ fun MainScreen() {
                 .background(ObsidianDark),
         ) {
             when (selectedScreen) {
-                is Screen.Live -> LiveSessionScreen()
-                is Screen.Vocabulary -> VocabularyScreen()
-                is Screen.Review -> ReviewScreen()
-                is Screen.Profile -> ProfileScreen()
+                is Screen.Live -> LiveSessionScreen(
+                    speechViewModel = viewModel(key = "speech_$userId"),
+                    liveSessionViewModel = viewModel(key = "live_$userId"),
+                )
+                is Screen.Vocabulary -> VocabularyScreen(viewModel = viewModel<VocabularyViewModel>(key = "vocab_$userId"))
+                is Screen.Review -> ReviewScreen(viewModel = viewModel<ReviewViewModel>(key = "review_$userId"))
+                is Screen.Profile -> ProfileScreen(viewModel = viewModel<ProfileViewModel>(key = "profile_$userId"))
             }
         }
     }

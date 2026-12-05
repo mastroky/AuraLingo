@@ -17,7 +17,7 @@ class UserDatabaseManager private constructor() {
     @Synchronized
     fun getDatabaseForUser(context: Context, userId: Long): AppDatabase {
         val currentPair = activeDatabaseInstance
-        if (currentPair != null && currentPair.first == userId && currentPair.second.isOpen) {
+        if (currentPair != null && currentPair.first == userId) {
             return currentPair.second
         }
 
