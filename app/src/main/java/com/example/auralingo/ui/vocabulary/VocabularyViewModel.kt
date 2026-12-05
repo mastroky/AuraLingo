@@ -60,6 +60,8 @@ class VocabularyViewModel(
     private val _successMessage = MutableStateFlow<String?>(null)
     val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
 
+    private var lastDeletedWord: VocabularyWord? = null
+
     /**
      * Flusso reattivo in tempo reale delle parole salvate nel vocabolario, filtrate per lingua e categoria grammaticale.
      */
@@ -203,10 +205,23 @@ class VocabularyViewModel(
      * Elimina una parola dal vocabolario dell'utente in Room.
      */
     fun deleteWord(word: VocabularyWord) {
+        lastDeletedWord = word
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteWord(word)
             _deletingWord.value = null
-            _successMessage.value = "Deleted '${word.originalWord}' from vocabulary."
+            _successMessage.value = "msg_word_deleted"
+        }
+    }
+
+    /**
+     * Ripristina l'ultima parola eliminata nel vocabolario (Undo).
+     */
+    fun undoDelete() {
+        val word = lastDeletedWord ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.insertWord(word)
+            lastDeletedWord = null
+            _successMessage.value = "msg_word_restored"
         }
     }
 }

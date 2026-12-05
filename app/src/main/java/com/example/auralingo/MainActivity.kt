@@ -83,7 +83,7 @@ fun AuraLingoTool() {
                 AuthScreen()
             }
             is RootAuthState.Authenticated -> {
-                MainScreen()
+                MainScreen(userId = (rootAuthState as RootAuthState.Authenticated).userId)
             }
         }
     }

@@ -53,13 +53,7 @@ class VocabularyRepository(
      * Inserisce una parola nel vocabolario dell'utente attivo dopo aver igienizzato il testo tradotto.
      */
     suspend fun insertWord(word: VocabularyWord) {
-        val cleanTranslation = word.translatedWord
-            .removePrefix("Translation: ")
-            .removePrefix("translation: ")
-            .removePrefix("(Translation: ")
-            .removePrefix("(translation: ")
-            .removeSuffix(")")
-            .trim()
+        val cleanTranslation = cleanTranslationString(word.translatedWord)
 
         val normalizedWord = word.copy(
             originalWord = word.originalWord.trim(),
@@ -69,15 +63,19 @@ class VocabularyRepository(
             partOfSpeech = normalizePartOfSpeech(word.partOfSpeech),
         )
 
-        if (directDao != null) {
-            directDao.insert(normalizedWord)
-            return
-        }
+        try {
+            if (directDao != null) {
+                directDao.insert(normalizedWord)
+                return
+            }
 
-        if (context != null && sessionManager != null) {
-            val userId = sessionManager.currentUserId.firstOrNull() ?: return
-            val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
-            dao.insert(normalizedWord)
+            if (context != null && sessionManager != null) {
+                val userId = sessionManager.currentUserId.firstOrNull() ?: return
+                val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
+                dao.insert(normalizedWord)
+            }
+        } catch (_: Exception) {
+            // Ignored or handle error
         }
     }
 
@@ -85,13 +83,7 @@ class VocabularyRepository(
      * Aggiorna una parola esistente nel vocabolario dell'utente attivo, igienizzando la traduzione.
      */
     suspend fun updateWord(word: VocabularyWord) {
-        val cleanTranslation = word.translatedWord
-            .removePrefix("Translation: ")
-            .removePrefix("translation: ")
-            .removePrefix("(Translation: ")
-            .removePrefix("(translation: ")
-            .removeSuffix(")")
-            .trim()
+        val cleanTranslation = cleanTranslationString(word.translatedWord)
 
         val normalizedWord = word.copy(
             originalWord = word.originalWord.trim(),
@@ -101,15 +93,19 @@ class VocabularyRepository(
             partOfSpeech = normalizePartOfSpeech(word.partOfSpeech),
         )
 
-        if (directDao != null) {
-            directDao.update(normalizedWord)
-            return
-        }
+        try {
+            if (directDao != null) {
+                directDao.update(normalizedWord)
+                return
+            }
 
-        if (context != null && sessionManager != null) {
-            val userId = sessionManager.currentUserId.firstOrNull() ?: return
-            val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
-            dao.update(normalizedWord)
+            if (context != null && sessionManager != null) {
+                val userId = sessionManager.currentUserId.firstOrNull() ?: return
+                val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
+                dao.update(normalizedWord)
+            }
+        } catch (_: Exception) {
+            // Ignored or handle error
         }
     }
 
@@ -117,15 +113,19 @@ class VocabularyRepository(
      * Elimina una parola dal vocabolario dell'utente attivo.
      */
     suspend fun deleteWord(word: VocabularyWord) {
-        if (directDao != null) {
-            directDao.delete(word)
-            return
-        }
+        try {
+            if (directDao != null) {
+                directDao.delete(word)
+                return
+            }
 
-        if (context != null && sessionManager != null) {
-            val userId = sessionManager.currentUserId.firstOrNull() ?: return
-            val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
-            dao.delete(word)
+            if (context != null && sessionManager != null) {
+                val userId = sessionManager.currentUserId.firstOrNull() ?: return
+                val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
+                dao.delete(word)
+            }
+        } catch (_: Exception) {
+            // Ignored or handle error
         }
     }
 
@@ -197,6 +197,21 @@ class VocabularyRepository(
                 flowOf(emptyList())
             }
         }
+    }
+
+    private fun cleanTranslationString(text: String): String {
+        val trimmed = text.trim()
+        val hadPrefix = trimmed.startsWith("Translation: ", ignoreCase = true) ||
+                trimmed.startsWith("translation: ", ignoreCase = true) ||
+                trimmed.startsWith("(Translation: ", ignoreCase = true) ||
+                trimmed.startsWith("(translation: ", ignoreCase = true)
+        val cleaned = trimmed
+            .removePrefix("Translation: ")
+            .removePrefix("translation: ")
+            .removePrefix("(Translation: ")
+            .removePrefix("(translation: ")
+            .trim()
+        return if (hadPrefix) cleaned.removeSuffix(")").trim() else cleaned
     }
 
     private fun normalizeLanguageCode(tag: String): String {

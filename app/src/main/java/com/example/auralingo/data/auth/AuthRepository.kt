@@ -150,7 +150,6 @@ class AuthRepository(
      */
     suspend fun logout() {
         sessionManager.clearSession()
-        userDatabaseManager.closeAll()
     }
 
     private fun generateSalt(): String {
