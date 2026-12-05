@@ -14,6 +14,8 @@
         android:allowBackup="true"
         android:label="AuraLingo"
         android:supportsRtl="true"
+        android:icon="@mipmap/aura_ic_launcher"
+        android:roundIcon="@mipmap/aura_ic_launcher_round"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.AuraLingo">
         <service

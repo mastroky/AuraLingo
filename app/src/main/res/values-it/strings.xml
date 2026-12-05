@@ -9,6 +9,12 @@
     <string name="delete">Elimina</string>
     <string name="success">Successo</string>
     <string name="error">Errore</string>
+    <string name="action_undo">Annulla</string>
+    <string name="msg_word_deleted">Parola eliminata</string>
+    <string name="msg_word_restored">Parola ripristinata</string>
+    <string name="msg_transcript_cleared">Trascrizione pulita</string>
+    <string name="clear_search">Cancella ricerca</string>
+    <string name="logo_content_desc">Logo di AuraLingo</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_live">Live</string>
@@ -72,6 +78,14 @@
     <string name="success_deleted_word">Parola eliminata con successo.</string>
     <string name="delete_word_title">Elimina Parola?</string>
     <string name="delete_word_message">Sei sicuro di voler eliminare \'%1$s\' dal tuo vocabolario?</string>
+
+    <!-- Parts of Speech -->
+    <string name="pos_noun">sostantivo</string>
+    <string name="pos_verb">verbo</string>
+    <string name="pos_adjective">aggettivo</string>
+    <string name="pos_adverb">avverbio</string>
+    <string name="pos_phrase">frase</string>
+    <string name="pos_other">altro</string>
 
     <!-- Filters -->
     <string name="filter_all">Tutti</string>
