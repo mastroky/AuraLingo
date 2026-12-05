@@ -13,8 +13,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -255,16 +258,17 @@ fun LanguageSelectorBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(NeonViolet, NeonIndigo))),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SlateVioletSurface)
+                    .border(1.dp, NeonViolet, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Default.Mic,
-                    contentDescription = null,
-                    tint = TextPrimary,
-                    modifier = Modifier.size(22.dp),
+                Image(
+                    painter = painterResource(id = R.drawable.aura_icon_trasparente),
+                    contentDescription = "AuraLingo Logo",
+                    modifier = Modifier.size(38.dp),
+                    contentScale = ContentScale.Fit,
                 )
             }
             Column {
