@@ -50,8 +50,8 @@ private class FakeTranslationRepository : TranslationRepository() {
 }
 
 /**
- * Test di unità per LiveSessionViewModel e SpeechViewModel che verificano la sanificazione parola,
- * la traduzione in parallelo del contesto di frase delimitato e il salvataggio pulito.
+ * Test di unità per LiveSessionViewModel e SpeechViewModel che verificano l'esclusione della lingua madre,
+ * la sanificazione parola e la traduzione in parallelo.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -67,6 +67,7 @@ class LiveSessionViewModelTest {
     private lateinit var fakeTranslationRepository: TranslationRepository
     private lateinit var speechViewModel: SpeechViewModel
     private lateinit var liveSessionViewModel: LiveSessionViewModel
+    private var activeUserId: Long = 1L
     private val testDispatcher: TestDispatcher = UnconfinedTestDispatcher()
 
     @Before
@@ -86,15 +87,15 @@ class LiveSessionViewModelTest {
             userDatabaseManager = userDatabaseManager,
         )
 
-        vocabularyRepository = VocabularyRepository(application, sessionManager)
-        fakeTranslationRepository = FakeTranslationRepository()
-
         runBlocking {
             sessionManager.clearSession()
             userDatabaseManager.closeAll()
-            // Registra e connette un utente per il test
-            authRepository.registerUser("TestUser", "user_${System.currentTimeMillis()}@example.com", "password123", "en")
+            val regRes = authRepository.registerUser("TestUser", "user_${System.currentTimeMillis()}@example.com", "password123", "en")
+            activeUserId = regRes.getOrNull()!!.id
         }
+
+        vocabularyRepository = VocabularyRepository(context = application, ownerUserId = activeUserId)
+        fakeTranslationRepository = FakeTranslationRepository()
 
         speechViewModel = SpeechViewModel(application)
         liveSessionViewModel = LiveSessionViewModel(
@@ -123,8 +124,55 @@ class LiveSessionViewModelTest {
     }
 
     private suspend fun getSavedWordsForActiveUser(): List<VocabularyWord> {
-        val userId = sessionManager.currentUserId.first() ?: return emptyList()
-        return userDatabaseManager.getDatabaseForUser(application, userId).vocabularyDao().getAll().first()
+        return userDatabaseManager.getDatabaseForUser(application, activeUserId).vocabularyDao().getAll().first()
+    }
+
+    private suspend fun awaitSavedWordCount(expectedCount: Int = 1): List<VocabularyWord> {
+        var retries = 0
+        var words = getSavedWordsForActiveUser()
+        while (words.size < expectedCount && retries < 50) {
+            delay(50)
+            drainLooper()
+            words = getSavedWordsForActiveUser()
+            retries++
+        }
+        return words
+    }
+
+    @Test(timeout = 10_000)
+    fun testNativeLanguageExclusionAndFallback() = runBlocking {
+        drainLooper()
+
+        val initialAvailable = liveSessionViewModel.availableTranscriptionLanguages.value
+        // Verifica che l'Inglese ("en-US") sia escluso dalle opzioni di trascrizione per l'utente madrelingua inglese
+        assertTrue(initialAvailable.none { it.tag.substringBefore("-").lowercase() == "en" })
+        assertTrue(initialAvailable.any { it.tag.substringBefore("-").lowercase() == "es" })
+
+        // La lingua selezionata inizialmente è lo Spagnolo ("es-ES")
+        assertEquals("es-ES", liveSessionViewModel.selectedLanguage.value)
+
+        // Simula il cambio di lingua madre del profilo in Spagnolo ("es")
+        authRepository.updateProfile(
+            userId = activeUserId,
+            nickname = "TestUser",
+            nativeLanguageCode = "es",
+            avatarUri = null,
+        )
+
+        var retries = 0
+        while (liveSessionViewModel.userNativeLanguage.value != "es" && retries < 50) {
+            delay(50)
+            drainLooper()
+            retries++
+        }
+
+        // Verifica che lo Spagnolo ("es-ES") sia ora escluso dalle lingue di trascrizione disponibili
+        val updatedAvailable = liveSessionViewModel.availableTranscriptionLanguages.value
+        assertTrue(updatedAvailable.none { it.tag.substringBefore("-").lowercase() == "es" })
+        assertTrue(updatedAvailable.any { it.tag.substringBefore("-").lowercase() == "en" })
+
+        // Verifica il fallback automatico della lingua selezionata a una valida lingua non madre ("en-US")
+        assertEquals("en-US", liveSessionViewModel.selectedLanguage.value)
     }
 
     @Test(timeout = 10_000)
@@ -178,17 +226,10 @@ class LiveSessionViewModelTest {
 
         // 3. Salva nel vocabolario
         liveSessionViewModel.saveWordToVocabulary("Lecture")
-
-        var retries = 0
-        while (liveSessionViewModel.lookupState.value.isSaving && retries < 50) {
-            delay(50)
-            shadowOf(Looper.getMainLooper()).idle()
-            retries++
-        }
         drainLooper()
 
-        // 4. Recupera le parole salvate direttamente dal DAO del database dell'utente attivo
-        val savedWords = getSavedWordsForActiveUser()
+        // 4. Recupera le parole salvate direttamente dal DAO del database dell'utente attivo con retry loop
+        val savedWords = awaitSavedWordCount(1)
         assertNotNull(savedWords)
         assertTrue(savedWords.isNotEmpty())
 
@@ -222,16 +263,9 @@ class LiveSessionViewModelTest {
         // 3. Salva la parola nel vocabolario
         liveSessionViewModel.onTranslationChanged("dog")
         liveSessionViewModel.saveWordToVocabulary("Lecture")
-
-        var retries = 0
-        while (liveSessionViewModel.lookupState.value.isSaving && retries < 50) {
-            delay(50)
-            shadowOf(Looper.getMainLooper()).idle()
-            retries++
-        }
         drainLooper()
 
-        val savedWords = getSavedWordsForActiveUser()
+        val savedWords = awaitSavedWordCount(1)
         assertNotNull(savedWords)
         assertTrue(savedWords.isNotEmpty())
 
