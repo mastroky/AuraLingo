@@ -73,6 +73,7 @@ import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextMuted
 import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
+import com.example.auralingo.ui.util.ContextExtractor
 
 /**
  * Tab 3: Interactive Flashcards & Active Recall Training backed by Room Database with 3D Flip animation, unified filter container, and reverse direction support.
@@ -433,13 +434,7 @@ fun Interactive3DFlashcard(
         if (rotation <= 90f) {
             // Front Face: Shows original word (normal) or translation (reversed)
             val rawMainText = if (!isReversed) word.originalWord else word.translatedWord
-            val mainText = rawMainText
-                .removePrefix("Translation: ")
-                .removePrefix("translation: ")
-                .removePrefix("(Translation: ")
-                .removePrefix("(translation: ")
-                .removeSuffix(")")
-                .trim()
+            val mainText = ContextExtractor.cleanTranslationText(rawMainText)
 
             val headerTag = if (!isReversed) {
                 "${word.languageCode.uppercase()} • ${word.partOfSpeech.capitalize()}"
@@ -501,13 +496,7 @@ fun Interactive3DFlashcard(
             // Back Face: Shows translation (normal) or original word (reversed) + context sentence (Un-mirrored text)
             val backHeader = stringResource(R.string.translation_face_header)
             val rawBackMainText = if (!isReversed) word.translatedWord else word.originalWord
-            val backMainText = rawBackMainText
-                .removePrefix("Translation: ")
-                .removePrefix("translation: ")
-                .removePrefix("(Translation: ")
-                .removePrefix("(translation: ")
-                .removeSuffix(")")
-                .trim()
+            val backMainText = ContextExtractor.cleanTranslationText(rawBackMainText)
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,7 +1,7 @@
 package com.example.auralingo.ui.util
 
 /**
- * Utility per la sanificazione dei token di testo e l'estrazione della frase di contesto delimitata.
+ * Utility per la sanificazione dei token di testo, pulizia traduzioni ed estrazione della frase di contesto delimitata.
  */
 object ContextExtractor {
 
@@ -24,6 +24,44 @@ object ContextExtractor {
         }
 
         return if (start <= end) trimmed.substring(start, end + 1) else ""
+    }
+
+    /**
+     * Pulizia centralizzata del testo della traduzione.
+     * Rimuove i prefissi "Translation:" o "(Translation:" e rimuove la parentesi di chiusura
+     * finale SOLO se l'input originale iniziava effettivamente con una parentesi aperta "(Translation:".
+     */
+    fun cleanTranslationText(text: String): String {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return ""
+
+        val lower = trimmed.lowercase()
+        val startsWithParenthesis = lower.startsWith("(translation:") || lower.startsWith("(traduzione:")
+
+        var cleaned = trimmed
+            .removePrefix("Translation: ")
+            .removePrefix("translation: ")
+            .removePrefix("Translation:")
+            .removePrefix("translation:")
+            .removePrefix("Traduzione: ")
+            .removePrefix("traduzione: ")
+            .removePrefix("Traduzione:")
+            .removePrefix("traduzione:")
+            .removePrefix("(Translation: ")
+            .removePrefix("(translation: ")
+            .removePrefix("(Translation:")
+            .removePrefix("(translation:")
+            .removePrefix("(Traduzione: ")
+            .removePrefix("(traduzione: ")
+            .removePrefix("(Traduzione:")
+            .removePrefix("(traduzione:")
+            .trim()
+
+        if (startsWithParenthesis && cleaned.endsWith(")")) {
+            cleaned = cleaned.removeSuffix(")").trim()
+        }
+
+        return cleaned
     }
 
     /**

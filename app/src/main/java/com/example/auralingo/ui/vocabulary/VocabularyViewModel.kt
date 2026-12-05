@@ -1,8 +1,10 @@
 package com.example.auralingo.ui.vocabulary
 
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.auralingo.R
 import com.example.auralingo.data.local.VocabularyWord
 import com.example.auralingo.data.repository.VocabularyRepository
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
+ * Struttura dati per rappresentare un messaggio di stato dell'interfaccia utente basato su risorse stringa localizzate.
+ */
+data class UiMessage(
+    @StringRes val resId: Int,
+    val formatArgs: List<Any> = emptyList(),
+)
+
+/**
  * Stato immutabile dell'interfaccia utente per il vocabolario personale e i dialoghi di modifica/eliminazione.
  */
 data class VocabularyUiState(
@@ -25,7 +35,7 @@ data class VocabularyUiState(
     val selectedPartOfSpeech: String? = null,
     val editingWord: VocabularyWord? = null,
     val deletingWord: VocabularyWord? = null,
-    val successMessage: String? = null,
+    val successMessage: UiMessage? = null,
     val isLoading: Boolean = false,
 )
 
@@ -36,6 +46,14 @@ class VocabularyViewModel(
     application: Application,
     private val repository: VocabularyRepository,
 ) : AndroidViewModel(application) {
+
+    /**
+     * Costruttore legato a uno specifico ID utente proprietario.
+     */
+    constructor(application: Application, userId: Long) : this(
+        application = application,
+        repository = VocabularyRepository(context = application, ownerUserId = userId),
+    )
 
     /**
      * Costruttore secondario per la compatibilità con AndroidViewModelFactory predefinito.
@@ -57,8 +75,8 @@ class VocabularyViewModel(
     private val _deletingWord = MutableStateFlow<VocabularyWord?>(null)
     val deletingWord: StateFlow<VocabularyWord?> = _deletingWord.asStateFlow()
 
-    private val _successMessage = MutableStateFlow<String?>(null)
-    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
+    private val _successMessage = MutableStateFlow<UiMessage?>(null)
+    val successMessage: StateFlow<UiMessage?> = _successMessage.asStateFlow()
 
     private var lastDeletedWord: VocabularyWord? = null
 
@@ -84,7 +102,7 @@ class VocabularyViewModel(
         val pos: String?,
         val editWord: VocabularyWord?,
         val delWord: VocabularyWord?,
-        val msg: String?,
+        val msg: UiMessage?,
     )
 
     private val filterAndDialogState = combine(
@@ -184,7 +202,7 @@ class VocabularyViewModel(
                 timestamp = System.currentTimeMillis(),
             )
             repository.insertWord(word)
-            _successMessage.value = "Successfully added '${word.originalWord}' to vocabulary!"
+            _successMessage.value = UiMessage(R.string.success_added_word, listOf(word.originalWord))
             onSuccess()
         }
     }
@@ -196,7 +214,7 @@ class VocabularyViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.updateWord(word)
             _editingWord.value = null
-            _successMessage.value = "Successfully updated '${word.originalWord}'!"
+            _successMessage.value = UiMessage(R.string.success_updated_word)
             onSuccess()
         }
     }
@@ -209,19 +227,19 @@ class VocabularyViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteWord(word)
             _deletingWord.value = null
-            _successMessage.value = "msg_word_deleted"
+            _successMessage.value = UiMessage(R.string.msg_word_deleted)
         }
     }
 
     /**
-     * Ripristina l'ultima parola eliminata nel vocabolario (Undo).
+     * Ripristina l'ultima parola eliminata.
      */
     fun undoDelete() {
-        val word = lastDeletedWord ?: return
+        val wordToRestore = lastDeletedWord ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            repository.insertWord(word)
+            repository.insertWord(wordToRestore)
             lastDeletedWord = null
-            _successMessage.value = "msg_word_restored"
+            _successMessage.value = UiMessage(R.string.msg_word_restored)
         }
     }
 }

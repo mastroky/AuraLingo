@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auralingo.R
 import com.example.auralingo.ui.components.VocabularyFilterBar
+import com.example.auralingo.ui.util.ContextExtractor
 import com.example.auralingo.ui.theme.CardBorder
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.GlowCyan
@@ -91,18 +92,15 @@ fun VocabularyScreen(
 
     // Osserva i messaggi di conferma e mostra la Snackbar M3 con Undo
     LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let { messageKey ->
-            val displayMessage = when (messageKey) {
-                "msg_word_deleted" -> context.getString(R.string.msg_word_deleted)
-                "msg_word_restored" -> context.getString(R.string.msg_word_restored)
-                else -> messageKey
-            }
+        uiState.successMessage?.let { msg ->
+            val displayMessage = context.getString(msg.resId, *msg.formatArgs.toTypedArray())
+            val isDeletedMsg = msg.resId == R.string.msg_word_deleted
             val result = snackbarHostState.showSnackbar(
                 message = displayMessage,
-                actionLabel = if (messageKey == "msg_word_deleted") context.getString(R.string.action_undo) else null,
+                actionLabel = if (isDeletedMsg) context.getString(R.string.action_undo) else null,
                 duration = SnackbarDuration.Short,
             )
-            if (result == SnackbarResult.ActionPerformed && messageKey == "msg_word_deleted") {
+            if (result == SnackbarResult.ActionPerformed && isDeletedMsg) {
                 viewModel.undoDelete()
             }
             viewModel.clearSuccessMessage()
@@ -254,13 +252,7 @@ fun VocabularyScreen(
                                                 fontSize = 18.sp,
                                             ),
                                         )
-                                        val cleanTranslation = item.translatedWord
-                                            .removePrefix("Translation: ")
-                                            .removePrefix("translation: ")
-                                            .removePrefix("(Translation: ")
-                                            .removePrefix("(translation: ")
-                                            .removeSuffix(")")
-                                            .trim()
+                                        val cleanTranslation = ContextExtractor.cleanTranslationText(item.translatedWord)
 
                                         Text(
                                             text = cleanTranslation,
