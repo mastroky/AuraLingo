@@ -29,38 +29,36 @@ class AuthRepository(
         nativeLanguageCode: String,
         avatarUri: String? = null,
     ): Result<UserProfile> {
-        val cleanEmail = email.trim().lowercase()
-        val cleanNickname = nickname.trim()
-
-        if (cleanEmail.isBlank() || password.isBlank() || cleanNickname.isBlank()) {
-            return Result.failure(IllegalArgumentException("Nickname, email, and password cannot be empty."))
-        }
-
-        // Rifiuta la registrazione se l'email è già in uso
-        val existingUserByEmail = userDao.getUserByEmail(cleanEmail)
-        if (existingUserByEmail != null) {
-            return Result.failure(IllegalArgumentException("An account with email '$cleanEmail' already exists."))
-        }
-
-        // Rifiuta la registrazione se il nickname è già in uso
-        val existingUserByNickname = userDao.getUserByNickname(cleanNickname)
-        if (existingUserByNickname != null) {
-            return Result.failure(IllegalArgumentException("Nickname '$cleanNickname' is already taken."))
-        }
-
-        val salt = generateSalt()
-        val hash = hashPassword(password, salt)
-        val passwordHash = "$salt:$hash"
-
-        val newUser = UserProfile(
-            nickname = cleanNickname,
-            email = cleanEmail,
-            passwordHash = passwordHash,
-            nativeLanguageCode = nativeLanguageCode.trim().lowercase(),
-            avatarUri = avatarUri,
-        )
-
         return try {
+            val cleanEmail = email.trim().lowercase()
+            val cleanNickname = nickname.trim()
+
+            if (cleanEmail.isBlank() || password.isBlank() || cleanNickname.isBlank()) {
+                return Result.failure(IllegalArgumentException("Nickname, email, and password cannot be empty."))
+            }
+
+            val existingUserByEmail = userDao.getUserByEmail(cleanEmail)
+            if (existingUserByEmail != null) {
+                return Result.failure(IllegalArgumentException("An account with email '$cleanEmail' already exists."))
+            }
+
+            val existingUserByNickname = userDao.getUserByNickname(cleanNickname)
+            if (existingUserByNickname != null) {
+                return Result.failure(IllegalArgumentException("Nickname '$cleanNickname' is already taken."))
+            }
+
+            val salt = generateSalt()
+            val hash = hashPassword(password, salt)
+            val passwordHash = "$salt:$hash"
+
+            val newUser = UserProfile(
+                nickname = cleanNickname,
+                email = cleanEmail,
+                passwordHash = passwordHash,
+                nativeLanguageCode = nativeLanguageCode.trim().lowercase(),
+                avatarUri = avatarUri,
+            )
+
             val generatedId = userDao.insertUser(newUser)
             sessionManager.setCurrentUserId(generatedId)
             Result.success(newUser.copy(id = generatedId))
@@ -71,27 +69,32 @@ class AuthRepository(
 
     /**
      * Autentica un utente esistente tramite email oppure nickname e password, aggiornando la sessione DataStore.
+     * Supporta anche nickname che iniziano con '@' (es. @matteo).
      */
     suspend fun loginUser(identifier: String, password: String): Result<UserProfile> {
-        val cleanIdentifier = identifier.trim()
-        if (cleanIdentifier.isBlank() || password.isBlank()) {
-            return Result.failure(IllegalArgumentException("Email/username and password cannot be empty."))
+        return try {
+            val cleanIdentifier = identifier.trim()
+            if (cleanIdentifier.isBlank() || password.isBlank()) {
+                return Result.failure(IllegalArgumentException("Email/username and password cannot be empty."))
+            }
+
+            // Se l'identificatore contiene '@', tenta prima la ricerca per email, e se fallisce tenta per nickname (es. @nickname)
+            val user = if (cleanIdentifier.contains("@")) {
+                userDao.getUserByEmail(cleanIdentifier.lowercase()) ?: userDao.getUserByNickname(cleanIdentifier)
+            } else {
+                userDao.getUserByNickname(cleanIdentifier)
+            } ?: return Result.failure(IllegalArgumentException("Invalid email/username or password."))
+
+            val isPasswordValid = verifyPassword(password, user.passwordHash)
+            if (!isPasswordValid) {
+                return Result.failure(IllegalArgumentException("Invalid email/username or password."))
+            }
+
+            sessionManager.setCurrentUserId(user.id)
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
-
-        // Se l'identificatore contiene '@', effettua la ricerca per email, altrimenti per nickname
-        val user = if (cleanIdentifier.contains("@")) {
-            userDao.getUserByEmail(cleanIdentifier.lowercase())
-        } else {
-            userDao.getUserByNickname(cleanIdentifier)
-        } ?: return Result.failure(IllegalArgumentException("Invalid email/username or password."))
-
-        val isPasswordValid = verifyPassword(password, user.passwordHash)
-        if (!isPasswordValid) {
-            return Result.failure(IllegalArgumentException("Invalid email/username or password."))
-        }
-
-        sessionManager.setCurrentUserId(user.id)
-        return Result.success(user)
     }
 
     /**
@@ -104,16 +107,16 @@ class AuthRepository(
         avatarUri: String?,
     ): Result<UserProfile> {
         val cleanNickname = nickname.trim()
-        val existingUser = userDao.getUserById(userId)
-            ?: return Result.failure(IllegalArgumentException("User profile with ID $userId not found."))
-
-        // Verifica che il nuovo nickname non sia già utilizzato da un altro utente
-        val existingUserByNickname = userDao.getUserByNickname(cleanNickname)
-        if (existingUserByNickname != null && existingUserByNickname.id != userId) {
-            return Result.failure(IllegalArgumentException("Nickname '$cleanNickname' is already taken."))
-        }
 
         return try {
+            val existingUser = userDao.getUserById(userId)
+                ?: return Result.failure(IllegalArgumentException("User profile with ID $userId not found."))
+
+            val existingUserByNickname = userDao.getUserByNickname(cleanNickname)
+            if (existingUserByNickname != null && existingUserByNickname.id != userId) {
+                return Result.failure(IllegalArgumentException("Nickname '$cleanNickname' is already taken."))
+            }
+
             userDao.updateProfile(
                 id = userId,
                 nickname = cleanNickname,
@@ -146,7 +149,7 @@ class AuthRepository(
     }
 
     /**
-     * Disconnette l'utente corrente, cancellando la sessione DataStore e chiudendo il database isolato dell'utente.
+     * Disconnette l'utente corrente, cancellando la sessione DataStore.
      */
     suspend fun logout() {
         sessionManager.clearSession()

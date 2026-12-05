@@ -1,5 +1,6 @@
 package com.example.auralingo.ui.main
 
+import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,15 +23,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auralingo.R
 import com.example.auralingo.ui.live.LiveSessionScreen
+import com.example.auralingo.ui.live.LiveSessionViewModel
 import com.example.auralingo.ui.profile.ProfileScreen
 import com.example.auralingo.ui.profile.ProfileViewModel
 import com.example.auralingo.ui.review.ReviewScreen
 import com.example.auralingo.ui.review.ReviewViewModel
+import com.example.auralingo.ui.speech.SpeechViewModel
 import com.example.auralingo.ui.theme.CardElevated
 import com.example.auralingo.ui.theme.NeonViolet
 import com.example.auralingo.ui.theme.ObsidianDark
@@ -46,11 +52,21 @@ sealed class Screen(val route: String, val titleResId: Int, val icon: ImageVecto
     object Profile : Screen("profile", R.string.nav_profile, Icons.Default.Person)
 }
 
+private class KeyedViewModelFactory<VM : ViewModel>(
+    private val creator: () -> VM,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        return creator() as T
+    }
+}
+
 /**
  * Shell principale dell'applicazione con barra di navigazione inferiore Material 3 che ospita Live, Vocabulary, Review e Profile.
  */
 @Composable
 fun MainScreen(userId: Long) {
+    val context = LocalContext.current.applicationContext as Application
     val items = listOf(
         Screen.Live,
         Screen.Vocabulary,
@@ -59,6 +75,8 @@ fun MainScreen(userId: Long) {
     )
     var selectedRoute by rememberSaveable { mutableStateOf(Screen.Live.route) }
     val selectedScreen = items.firstOrNull { it.route == selectedRoute } ?: Screen.Live
+
+    val speechViewModel: SpeechViewModel = viewModel(key = "speech_$userId")
 
     Scaffold(
         bottomBar = {
@@ -94,12 +112,31 @@ fun MainScreen(userId: Long) {
         ) {
             when (selectedScreen) {
                 is Screen.Live -> LiveSessionScreen(
-                    speechViewModel = viewModel(key = "speech_$userId"),
-                    liveSessionViewModel = viewModel(key = "live_$userId"),
+                    speechViewModel = speechViewModel,
+                    liveSessionViewModel = viewModel(
+                        key = "live_$userId",
+                        factory = KeyedViewModelFactory { LiveSessionViewModel(context, userId) },
+                    ),
                 )
-                is Screen.Vocabulary -> VocabularyScreen(viewModel = viewModel<VocabularyViewModel>(key = "vocab_$userId"))
-                is Screen.Review -> ReviewScreen(viewModel = viewModel<ReviewViewModel>(key = "review_$userId"))
-                is Screen.Profile -> ProfileScreen(viewModel = viewModel<ProfileViewModel>(key = "profile_$userId"))
+                is Screen.Vocabulary -> VocabularyScreen(
+                    viewModel = viewModel(
+                        key = "vocab_$userId",
+                        factory = KeyedViewModelFactory { VocabularyViewModel(context, userId) },
+                    ),
+                )
+                is Screen.Review -> ReviewScreen(
+                    viewModel = viewModel(
+                        key = "review_$userId",
+                        factory = KeyedViewModelFactory { ReviewViewModel(context, userId) },
+                    ),
+                )
+                is Screen.Profile -> ProfileScreen(
+                    speechViewModel = speechViewModel,
+                    viewModel = viewModel(
+                        key = "profile_$userId",
+                        factory = KeyedViewModelFactory { ProfileViewModel(context) },
+                    ),
+                )
             }
         }
     }

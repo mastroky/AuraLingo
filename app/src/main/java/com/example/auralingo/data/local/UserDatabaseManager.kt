@@ -1,54 +1,52 @@
 package com.example.auralingo.data.local
 
 import android.content.Context
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Thread-safe manager handling per-user isolated Room database instances ("auralingo_vocab_<userId>.db").
+ * Maintains open databases concurrently across ViewModels without premature closing.
  */
 class UserDatabaseManager private constructor() {
 
-    @Volatile
-    private var activeDatabaseInstance: Pair<Long, AppDatabase>? = null
+    private val userDatabases = ConcurrentHashMap<Long, AppDatabase>()
 
     /**
      * Retrieves or initializes the isolated AppDatabase instance for the specified userId.
-     * Safely closes any existing database instance associated with a different user ID.
      */
-    @Synchronized
     fun getDatabaseForUser(context: Context, userId: Long): AppDatabase {
-        val currentPair = activeDatabaseInstance
-        if (currentPair != null && currentPair.first == userId) {
-            return currentPair.second
+        return userDatabases.getOrPut(userId) {
+            AppDatabase.createDatabaseForUser(context.applicationContext, userId)
         }
-
-        // Close existing database instance if user switched
-        if (currentPair != null) {
-            closeUserDatabase()
-        }
-
-        val newDatabase = AppDatabase.createDatabaseForUser(context, userId)
-        activeDatabaseInstance = Pair(userId, newDatabase)
-        return newDatabase
     }
 
     /**
-     * Safely closes the currently active user database instance if open.
+     * Safely closes user database instances (e.g. during logout or test cleanup).
      */
     @Synchronized
-    fun closeUserDatabase() {
-        activeDatabaseInstance?.let { (_, db) ->
+    fun closeUserDatabase(userId: Long? = null) {
+        if (userId != null) {
+            userDatabases.remove(userId)?.let { db ->
+                if (db.isOpen) {
+                    try { db.close() } catch (_: Exception) {}
+                }
+            }
+        } else {
+            closeAll()
+        }
+    }
+
+    /**
+     * Closes all open user database instances.
+     */
+    @Synchronized
+    fun closeAll() {
+        userDatabases.forEach { (_, db) ->
             if (db.isOpen) {
-                db.close()
+                try { db.close() } catch (_: Exception) {}
             }
         }
-        activeDatabaseInstance = null
-    }
-
-    /**
-     * Alias for closing all user databases (e.g. during logout).
-     */
-    fun closeAll() {
-        closeUserDatabase()
+        userDatabases.clear()
     }
 
     companion object {

@@ -5,20 +5,23 @@ import com.example.auralingo.data.auth.SessionManager
 import com.example.auralingo.data.local.UserDatabaseManager
 import com.example.auralingo.data.local.VocabularyDao
 import com.example.auralingo.data.local.VocabularyWord
+import com.example.auralingo.ui.util.ContextExtractor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * Repository per la gestione dei dati del vocabolario utente, mappato reattivamente sulla sessione utente attiva in SessionManager.
+ * Repository per la gestione dei dati del vocabolario utente, isolato per ownerUserId o mappato reattivamente sulla sessione attiva.
  */
 class VocabularyRepository(
     private val context: Context? = null,
     private val sessionManager: SessionManager? = context?.let { SessionManager.getInstance(it) },
     private val userDatabaseManager: UserDatabaseManager = UserDatabaseManager.getInstance(),
     private val directDao: VocabularyDao? = null,
+    private val ownerUserId: Long? = null,
 ) {
 
     /**
@@ -32,11 +35,13 @@ class VocabularyRepository(
     )
 
     /**
-     * Flusso reattivo di tutte le parole del vocabolario ordinate per timestamp decrescente per l'utente attivo.
+     * Flusso reattivo di tutte le parole del vocabolario ordinate per timestamp decrescente per l'utente legato.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val allWords: Flow<List<VocabularyWord>> = if (directDao != null) {
-        directDao.getAll()
+        directDao.getAll().catch { emit(emptyList()) }
+    } else if (context != null && ownerUserId != null) {
+        userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao().getAll().catch { emit(emptyList()) }
     } else if (context != null && sessionManager != null) {
         sessionManager.currentUserId.flatMapLatest { userId ->
             if (userId != null) {
@@ -44,16 +49,16 @@ class VocabularyRepository(
             } else {
                 flowOf(emptyList())
             }
-        }
+        }.catch { emit(emptyList()) }
     } else {
         flowOf(emptyList())
     }
 
     /**
-     * Inserisce una parola nel vocabolario dell'utente attivo dopo aver igienizzato il testo tradotto.
+     * Inserisce una parola nel vocabolario dell'utente legato dopo aver igienizzato il testo tradotto.
      */
     suspend fun insertWord(word: VocabularyWord) {
-        val cleanTranslation = cleanTranslationString(word.translatedWord)
+        val cleanTranslation = ContextExtractor.cleanTranslationText(word.translatedWord)
 
         val normalizedWord = word.copy(
             originalWord = word.originalWord.trim(),
@@ -69,21 +74,26 @@ class VocabularyRepository(
                 return
             }
 
+            if (context != null && ownerUserId != null) {
+                userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao().insert(normalizedWord)
+                return
+            }
+
             if (context != null && sessionManager != null) {
                 val userId = sessionManager.currentUserId.firstOrNull() ?: return
                 val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
                 dao.insert(normalizedWord)
             }
         } catch (_: Exception) {
-            // Ignored or handle error
+            // Error handling
         }
     }
 
     /**
-     * Aggiorna una parola esistente nel vocabolario dell'utente attivo, igienizzando la traduzione.
+     * Aggiorna una parola esistente nel vocabolario dell'utente legato.
      */
     suspend fun updateWord(word: VocabularyWord) {
-        val cleanTranslation = cleanTranslationString(word.translatedWord)
+        val cleanTranslation = ContextExtractor.cleanTranslationText(word.translatedWord)
 
         val normalizedWord = word.copy(
             originalWord = word.originalWord.trim(),
@@ -99,23 +109,33 @@ class VocabularyRepository(
                 return
             }
 
+            if (context != null && ownerUserId != null) {
+                userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao().update(normalizedWord)
+                return
+            }
+
             if (context != null && sessionManager != null) {
                 val userId = sessionManager.currentUserId.firstOrNull() ?: return
                 val dao = userDatabaseManager.getDatabaseForUser(context, userId).vocabularyDao()
                 dao.update(normalizedWord)
             }
         } catch (_: Exception) {
-            // Ignored or handle error
+            // Error handling
         }
     }
 
     /**
-     * Elimina una parola dal vocabolario dell'utente attivo.
+     * Elimina una parola dal vocabolario dell'utente legato.
      */
     suspend fun deleteWord(word: VocabularyWord) {
         try {
             if (directDao != null) {
                 directDao.delete(word)
+                return
+            }
+
+            if (context != null && ownerUserId != null) {
+                userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao().delete(word)
                 return
             }
 
@@ -125,12 +145,12 @@ class VocabularyRepository(
                 dao.delete(word)
             }
         } catch (_: Exception) {
-            // Ignored or handle error
+            // Error handling
         }
     }
 
     /**
-     * Recupera le parole filtrate per codice lingua e/o categoria grammaticale per la sessione utente attiva.
+     * Recupera le parole filtrate per codice lingua e/o categoria grammaticale per l'utente legato.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getFilteredWords(languageCode: String?, partOfSpeech: String?): Flow<List<VocabularyWord>> {
@@ -138,7 +158,13 @@ class VocabularyRepository(
         val normalizedPos = partOfSpeech?.let { normalizePartOfSpeech(it) }
 
         if (directDao != null) {
-            return directDao.getFilteredWords(normalizedLang, normalizedPos)
+            return directDao.getFilteredWords(normalizedLang, normalizedPos).catch { emit(emptyList()) }
+        }
+
+        if (context != null && ownerUserId != null) {
+            return userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao()
+                .getFilteredWords(normalizedLang, normalizedPos)
+                .catch { emit(emptyList()) }
         }
 
         if (context == null || sessionManager == null) {
@@ -152,16 +178,20 @@ class VocabularyRepository(
             } else {
                 flowOf(emptyList())
             }
-        }
+        }.catch { emit(emptyList()) }
     }
 
     /**
-     * Restituisce le lingue distinte memorizzate nel vocabolario dell'utente attivo.
+     * Restituisce le lingue distinte memorizzate nel vocabolario dell'utente legato.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getDistinctLanguages(): Flow<List<String>> {
         if (directDao != null) {
-            return directDao.getDistinctLanguages()
+            return directDao.getDistinctLanguages().catch { emit(emptyList()) }
+        }
+
+        if (context != null && ownerUserId != null) {
+            return userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao().getDistinctLanguages().catch { emit(emptyList()) }
         }
 
         if (context == null || sessionManager == null) {
@@ -174,16 +204,20 @@ class VocabularyRepository(
             } else {
                 flowOf(emptyList())
             }
-        }
+        }.catch { emit(emptyList()) }
     }
 
     /**
-     * Restituisce le categorie grammaticali distinte memorizzate nel vocabolario dell'utente attivo.
+     * Restituisce le categorie grammaticali distinte memorizzate nel vocabolario dell'utente legato.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun getDistinctPartsOfSpeech(): Flow<List<String>> {
         if (directDao != null) {
-            return directDao.getDistinctPartsOfSpeech()
+            return directDao.getDistinctPartsOfSpeech().catch { emit(emptyList()) }
+        }
+
+        if (context != null && ownerUserId != null) {
+            return userDatabaseManager.getDatabaseForUser(context, ownerUserId).vocabularyDao().getDistinctPartsOfSpeech().catch { emit(emptyList()) }
         }
 
         if (context == null || sessionManager == null) {
@@ -196,22 +230,7 @@ class VocabularyRepository(
             } else {
                 flowOf(emptyList())
             }
-        }
-    }
-
-    private fun cleanTranslationString(text: String): String {
-        val trimmed = text.trim()
-        val hadPrefix = trimmed.startsWith("Translation: ", ignoreCase = true) ||
-                trimmed.startsWith("translation: ", ignoreCase = true) ||
-                trimmed.startsWith("(Translation: ", ignoreCase = true) ||
-                trimmed.startsWith("(translation: ", ignoreCase = true)
-        val cleaned = trimmed
-            .removePrefix("Translation: ")
-            .removePrefix("translation: ")
-            .removePrefix("(Translation: ")
-            .removePrefix("(translation: ")
-            .trim()
-        return if (hadPrefix) cleaned.removeSuffix(")").trim() else cleaned
+        }.catch { emit(emptyList()) }
     }
 
     private fun normalizeLanguageCode(tag: String): String {
