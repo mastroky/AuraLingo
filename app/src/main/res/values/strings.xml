@@ -9,6 +9,12 @@
     <string name="delete">Delete</string>
     <string name="success">Success</string>
     <string name="error">Error</string>
+    <string name="action_undo">Undo</string>
+    <string name="msg_word_deleted">Word deleted</string>
+    <string name="msg_word_restored">Word restored</string>
+    <string name="msg_transcript_cleared">Transcript cleared</string>
+    <string name="clear_search">Clear search</string>
+    <string name="logo_content_desc">AuraLingo Logo</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_live">Live</string>
@@ -72,6 +78,14 @@
     <string name="success_deleted_word">Word deleted successfully.</string>
     <string name="delete_word_title">Delete Word?</string>
     <string name="delete_word_message">Are you sure you want to delete \'%1$s\' from your vocabulary?</string>
+
+    <!-- Parts of Speech -->
+    <string name="pos_noun">noun</string>
+    <string name="pos_verb">verb</string>
+    <string name="pos_adjective">adjective</string>
+    <string name="pos_adverb">adverb</string>
+    <string name="pos_phrase">phrase</string>
+    <string name="pos_other">other</string>
 
     <!-- Filters -->
     <string name="filter_all">All</string>
