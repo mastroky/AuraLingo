@@ -31,7 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Test di unità per VocabularyViewModel che verificano la modifica, l'eliminazione e l'isolamento del vocabolario tra utenti.
+ * Test di unità per VocabularyViewModel che verificano il filtro basato sulla lingua madre dell'utente, la modifica e l'eliminazione.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -44,6 +44,7 @@ class VocabularyViewModelTest {
     private lateinit var sessionManager: SessionManager
     private lateinit var repository: VocabularyRepository
     private lateinit var viewModel: VocabularyViewModel
+    private var activeUserId: Long = 1L
     private val testDispatcher: TestDispatcher = UnconfinedTestDispatcher()
 
     @Before
@@ -62,16 +63,16 @@ class VocabularyViewModelTest {
             userDatabaseManager = UserDatabaseManager.getInstance(),
         )
 
-        repository = VocabularyRepository(application, sessionManager)
-
         runBlocking {
             sessionManager.clearSession()
             UserDatabaseManager.getInstance().closeAll()
-            // Connette l'Utente 1
-            authRepository.registerUser("UserOne", "user1_${System.currentTimeMillis()}@example.com", "password123", "en")
+            // Connette l'Utente 1 con lingua madre "fr" (Francese)
+            val regRes = authRepository.registerUser("UserOne", "user1_${System.currentTimeMillis()}@example.com", "password123", "fr")
+            activeUserId = regRes.getOrNull()!!.id
         }
 
-        viewModel = VocabularyViewModel(application, repository)
+        repository = VocabularyRepository(context = application, ownerUserId = activeUserId)
+        viewModel = VocabularyViewModel(application, repository, authRepository)
     }
 
     @After
@@ -91,16 +92,90 @@ class VocabularyViewModelTest {
     }
 
     @Test
-    fun testEditingSavedVocabularyWord() = runBlocking {
-        // 1. Inserisce una parola iniziale
+    fun testTargetNativeLanguageStrictFilteringAndSwitching() = runBlocking {
+        // 1. Inserisce parole con vari targetLanguageCode
+        repository.insertWord(
+            VocabularyWord(
+                originalWord = "Chien",
+                translatedWord = "Dog",
+                contextSentence = "Le chien court",
+                categoryTag = "fr • noun",
+                languageCode = "fr", // source fr == native fr (DEVE essere escluso)
+                partOfSpeech = "noun",
+                targetLanguageCode = "fr",
+            ),
+        )
         repository.insertWord(
             VocabularyWord(
                 originalWord = "Perro",
-                translatedWord = "Dog",
+                translatedWord = "Chien",
                 contextSentence = "El perro corre",
                 categoryTag = "es • noun",
                 languageCode = "es",
                 partOfSpeech = "noun",
+                targetLanguageCode = "fr-FR", // target fr-FR == native fr (DEVE essere incluso)
+            ),
+        )
+        repository.insertWord(
+            VocabularyWord(
+                originalWord = "Sembra",
+                translatedWord = "Aussehen",
+                contextSentence = "Sembra bello",
+                categoryTag = "it • verb",
+                languageCode = "it",
+                partOfSpeech = "verb",
+                targetLanguageCode = "de", // target de != native fr (DEVE essere escluso)
+            ),
+        )
+        drainLooper()
+
+        // Con lingua madre = "fr", mostra SOLO "Chien" (source = es, target = fr)
+        var currentWords = viewModel.savedWords.value
+        var retries = 0
+        while (currentWords.isEmpty() && retries < 50) {
+            delay(50)
+            drainLooper()
+            currentWords = viewModel.savedWords.value
+            retries++
+        }
+
+        assertEquals(1, currentWords.size)
+        assertEquals("Chien", currentWords.first().translatedWord)
+        assertEquals("es", currentWords.first().languageCode)
+
+        // 2. Modifica la lingua madre dell'utente in Tedesco ("de")
+        authRepository.updateProfile(
+            userId = activeUserId,
+            nickname = "UserOne",
+            nativeLanguageCode = "de",
+            avatarUri = null,
+        )
+
+        retries = 0
+        while (viewModel.savedWords.value.firstOrNull()?.translatedWord != "Aussehen" && retries < 50) {
+            delay(50)
+            drainLooper()
+            retries++
+        }
+
+        // Ora mostra solo la traduzione in tedesco ("Aussehen")
+        currentWords = viewModel.savedWords.value
+        assertEquals(1, currentWords.size)
+        assertEquals("Aussehen", currentWords.first().translatedWord)
+        assertEquals("it", currentWords.first().languageCode)
+    }
+
+    @Test
+    fun testEditingSavedVocabularyWord() = runBlocking {
+        repository.insertWord(
+            VocabularyWord(
+                originalWord = "Perro",
+                translatedWord = "Chien",
+                contextSentence = "El perro corre",
+                categoryTag = "es • noun",
+                languageCode = "es",
+                partOfSpeech = "noun",
+                targetLanguageCode = "fr",
             ),
         )
         drainLooper()
@@ -109,12 +184,12 @@ class VocabularyViewModelTest {
         assertTrue(savedList.isNotEmpty())
         val initialWord = savedList.first()
 
-        // 2. Modifica la parola includendo il prefisso "Translation: Golden Dog"
         val updated = initialWord.copy(
             originalWord = "Perro Dorado",
-            translatedWord = "Translation: Golden Dog",
+            translatedWord = "Translation: Chien Doré",
             contextSentence = "El perro dorado corre rapido",
             partOfSpeech = "noun",
+            targetLanguageCode = "fr",
         )
 
         viewModel.updateWord(updated)
@@ -130,22 +205,21 @@ class VocabularyViewModelTest {
         val editedWord = updatedList.find { it.id == initialWord.id }
         assertNotNull(editedWord)
         assertEquals("Perro Dorado", editedWord!!.originalWord)
-        // Verifica che il prefisso "Translation: " sia stato rimosso
-        assertEquals("Golden Dog", editedWord.translatedWord)
+        assertEquals("Chien Doré", editedWord.translatedWord)
         assertEquals("El perro dorado corre rapido", editedWord.contextSentence)
     }
 
     @Test
     fun testDeletingWordIsolatedToActiveUserDatabase() = runBlocking {
-        // 1. L'Utente 1 aggiunge "Gato"
         repository.insertWord(
             VocabularyWord(
                 originalWord = "Gato",
-                translatedWord = "Cat",
+                translatedWord = "Chat",
                 contextSentence = "El gato duerme",
                 categoryTag = "es • noun",
                 languageCode = "es",
                 partOfSpeech = "noun",
+                targetLanguageCode = "fr",
             ),
         )
         drainLooper()
@@ -154,46 +228,43 @@ class VocabularyViewModelTest {
         val gatoWord = user1Words.find { it.originalWord == "Gato" }
         assertNotNull(gatoWord)
 
-        // 2. Registra e passa all'Utente 2
         val user2Email = "user2_${System.currentTimeMillis()}@example.com"
         val user2Res = authRepository.registerUser("UserTwo", user2Email, "password123", "es")
         assertTrue(user2Res.isSuccess)
         val user2Id = user2Res.getOrNull()!!.id
         drainLooper()
 
-        // L'Utente 2 aggiunge "Hund"
-        repository.insertWord(
+        val user2Repo = VocabularyRepository(context = application, ownerUserId = user2Id)
+        val user2ViewModel = VocabularyViewModel(application, user2Repo, authRepository)
+
+        user2Repo.insertWord(
             VocabularyWord(
                 originalWord = "Hund",
-                translatedWord = "Dog",
+                translatedWord = "Perro",
                 contextSentence = "Der Hund bellt",
                 categoryTag = "de • noun",
                 languageCode = "de",
                 partOfSpeech = "noun",
+                targetLanguageCode = "es",
             ),
         )
         drainLooper()
 
-        val user2WordsBeforeDelete = repository.allWords.first()
+        val user2WordsBeforeDelete = user2Repo.allWords.first()
         val hundWord = user2WordsBeforeDelete.find { it.originalWord == "Hund" }
         assertNotNull(hundWord)
 
-        // 3. L'Utente 2 elimina "Hund"
-        viewModel.deleteWord(hundWord!!)
+        user2ViewModel.deleteWord(hundWord!!)
 
         var retries = 0
-        while (repository.allWords.first().isNotEmpty() && retries < 50) {
+        while (user2Repo.allWords.first().isNotEmpty() && retries < 50) {
             delay(50)
             drainLooper()
             retries++
         }
 
-        val user2WordsAfterDelete = repository.allWords.first()
+        val user2WordsAfterDelete = user2Repo.allWords.first()
         assertTrue(user2WordsAfterDelete.isEmpty())
-
-        // 4. Riconnette l'Utente 1 e verifica che "Gato" dell'Utente 1 sia rimasto intatto
-        sessionManager.setCurrentUserId(1L)
-        drainLooper()
 
         val user1WordsAfterUser2Delete = repository.allWords.first()
         val user1Gato = user1WordsAfterUser2Delete.find { it.originalWord == "Gato" }
