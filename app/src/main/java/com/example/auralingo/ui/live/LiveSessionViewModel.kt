@@ -87,9 +87,9 @@ class LiveSessionViewModel(
      */
     val availableTranscriptionLanguages: StateFlow<List<LanguageOption>> = _userNativeLanguage
         .map { nativeCode ->
-            val cleanNative = nativeCode.substringBefore("-").lowercase()
+            val cleanNative = ContextExtractor.normalizeLanguageCode(nativeCode)
             SupportedLanguages.filter { option ->
-                val optionCode = option.tag.substringBefore("-").lowercase()
+                val optionCode = ContextExtractor.normalizeLanguageCode(option.tag)
                 optionCode != cleanNative
             }
         }
@@ -107,15 +107,15 @@ class LiveSessionViewModel(
         viewModelScope.launch {
             authRepository.getCurrentUserFlow().collect { profile ->
                 val nativeLang = profile?.nativeLanguageCode?.ifBlank { "en" } ?: "en"
-                val cleanNative = nativeLang.substringBefore("-").lowercase()
+                val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLang)
                 _userNativeLanguage.value = cleanNative
 
                 // Garantisce che la lingua selezionata non coincida mai con la lingua madre dell'utente
-                val currentSelectedCode = _selectedLanguage.value.substringBefore("-").lowercase()
+                val currentSelectedCode = ContextExtractor.normalizeLanguageCode(_selectedLanguage.value)
                 if (currentSelectedCode == cleanNative) {
-                    val available = SupportedLanguages.filter { it.tag.substringBefore("-").lowercase() != cleanNative }
-                    val fallback = available.find { it.tag.substringBefore("-").lowercase() == "es" }
-                        ?: available.find { it.tag.substringBefore("-").lowercase() == "en" }
+                    val available = SupportedLanguages.filter { ContextExtractor.normalizeLanguageCode(it.tag) != cleanNative }
+                    val fallback = available.find { ContextExtractor.normalizeLanguageCode(it.tag) == "es" }
+                        ?: available.find { ContextExtractor.normalizeLanguageCode(it.tag) == "en" }
                         ?: available.firstOrNull()
                         ?: SupportedLanguages.first()
                     _selectedLanguage.value = fallback.tag
@@ -136,8 +136,8 @@ class LiveSessionViewModel(
      * Aggiorna la lingua di trascrizione selezionata se non coincide con la lingua madre.
      */
     fun onLanguageSelected(tag: String) {
-        val selectedCode = tag.substringBefore("-").lowercase()
-        val cleanNative = _userNativeLanguage.value.substringBefore("-").lowercase()
+        val selectedCode = ContextExtractor.normalizeLanguageCode(tag)
+        val cleanNative = ContextExtractor.normalizeLanguageCode(_userNativeLanguage.value)
         if (selectedCode != cleanNative) {
             _selectedLanguage.value = tag
         }
@@ -163,8 +163,8 @@ class LiveSessionViewModel(
         )
 
         val guessedPos = guessPartOfSpeech(cleanWord)
-        val normalizedSrc = languageCode.substringBefore("-").lowercase()
-        val normalizedTgt = _userNativeLanguage.value.substringBefore("-").lowercase()
+        val normalizedSrc = ContextExtractor.normalizeLanguageCode(languageCode)
+        val normalizedTgt = ContextExtractor.normalizeLanguageCode(_userNativeLanguage.value)
 
         _lookupState.update {
             it.copy(
@@ -259,7 +259,7 @@ class LiveSessionViewModel(
     }
 
     /**
-     * Salva la parola con la traduzione pulita e la frase di contesto delimitata nel database Room dell'utente.
+     * Salva la parola con la traduzione pulita, la lingua madre target e la frase di contesto delimitata nel database Room dell'utente.
      */
     fun saveWordToVocabulary(categoryTag: String = "Lecture") {
         val currentState = _lookupState.value
@@ -267,7 +267,8 @@ class LiveSessionViewModel(
         val rawTranslation = currentState.editableTranslation.ifBlank { currentState.translatedWord.ifBlank { word } }
         val cleanTranslation = ContextExtractor.cleanTranslationText(rawTranslation)
         val sentence = currentState.contextSentence
-        val langCode = currentState.sourceLanguageCode
+        val langCode = ContextExtractor.normalizeLanguageCode(currentState.sourceLanguageCode)
+        val targetLangCode = ContextExtractor.normalizeLanguageCode(currentState.targetLanguageCode.ifBlank { _userNativeLanguage.value })
         val pos = currentState.partOfSpeech
         val resolvedCategoryTag = "$langCode • $pos"
 
@@ -281,6 +282,7 @@ class LiveSessionViewModel(
                     categoryTag = resolvedCategoryTag,
                     languageCode = langCode,
                     partOfSpeech = pos,
+                    targetLanguageCode = targetLangCode,
                     timestamp = System.currentTimeMillis(),
                 )
                 vocabularyRepository.insertWord(vocabularyWord)

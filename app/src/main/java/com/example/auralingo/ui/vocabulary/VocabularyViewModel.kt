@@ -5,8 +5,10 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.auralingo.R
+import com.example.auralingo.data.auth.AuthRepository
 import com.example.auralingo.data.local.VocabularyWord
 import com.example.auralingo.data.repository.VocabularyRepository
+import com.example.auralingo.ui.util.ContextExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -33,6 +36,7 @@ data class VocabularyUiState(
     val savedWords: List<VocabularyWord> = emptyList(),
     val selectedLanguage: String? = null,
     val selectedPartOfSpeech: String? = null,
+    val userNativeLanguage: String = "en",
     val editingWord: VocabularyWord? = null,
     val deletingWord: VocabularyWord? = null,
     val successMessage: UiMessage? = null,
@@ -40,11 +44,12 @@ data class VocabularyUiState(
 )
 
 /**
- * ViewModel che gestisce la banca dati del vocabolario, i filtri dinamici e le operazioni di modifica ed eliminazione.
+ * ViewModel che gestisce la banca dati del vocabolario, i filtri dinamici (incluso il reset automatico del filtro lingua sorgente) e le operazioni CRUD.
  */
 class VocabularyViewModel(
     application: Application,
     private val repository: VocabularyRepository,
+    private val authRepository: AuthRepository,
 ) : AndroidViewModel(application) {
 
     /**
@@ -53,6 +58,7 @@ class VocabularyViewModel(
     constructor(application: Application, userId: Long) : this(
         application = application,
         repository = VocabularyRepository(context = application, ownerUserId = userId),
+        authRepository = AuthRepository.getInstance(application),
     )
 
     /**
@@ -61,6 +67,7 @@ class VocabularyViewModel(
     constructor(application: Application) : this(
         application = application,
         repository = VocabularyRepository(application),
+        authRepository = AuthRepository.getInstance(application),
     )
 
     private val _selectedLanguage = MutableStateFlow<String?>(null)
@@ -68,6 +75,9 @@ class VocabularyViewModel(
 
     private val _selectedPartOfSpeech = MutableStateFlow<String?>(null)
     val selectedPartOfSpeech: StateFlow<String?> = _selectedPartOfSpeech.asStateFlow()
+
+    private val _userNativeLanguage = MutableStateFlow("en")
+    val userNativeLanguage: StateFlow<String> = _userNativeLanguage.asStateFlow()
 
     private val _editingWord = MutableStateFlow<VocabularyWord?>(null)
     val editingWord: StateFlow<VocabularyWord?> = _editingWord.asStateFlow()
@@ -80,22 +90,47 @@ class VocabularyViewModel(
 
     private var lastDeletedWord: VocabularyWord? = null
 
+    init {
+        // Osserva il profilo dell'utente attivo per tracciare la lingua madre e resettare il filtro se coincide
+        viewModelScope.launch {
+            authRepository.getCurrentUserFlow().collect { profile ->
+                val nativeLang = profile?.nativeLanguageCode?.ifBlank { "en" } ?: "en"
+                val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLang)
+                _userNativeLanguage.value = cleanNative
+
+                val currentFilter = _selectedLanguage.value
+                if (currentFilter != null && ContextExtractor.normalizeLanguageCode(currentFilter) == cleanNative) {
+                    _selectedLanguage.value = null
+                }
+            }
+        }
+    }
+
     /**
-     * Flusso reattivo in tempo reale delle parole salvate nel vocabolario, filtrate per lingua e categoria grammaticale.
+     * Flusso reattivo in tempo reale delle parole salvate nel vocabolario,
+     * filtrate rigorosamente per la lingua madre target dell'utente ed escludendo la lingua madre come sorgente.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val savedWords: StateFlow<List<VocabularyWord>> = combine(
         _selectedLanguage,
         _selectedPartOfSpeech,
-    ) { lang, pos -> Pair(lang, pos) }
-        .flatMapLatest { (lang, pos) ->
-            repository.getFilteredWords(lang, pos)
+        _userNativeLanguage,
+    ) { lang, pos, nativeLang ->
+        Triple(lang, pos, nativeLang)
+    }.flatMapLatest { (lang, pos, nativeLang) ->
+        repository.getFilteredWords(lang, pos).map { wordList ->
+            val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLang)
+            wordList.filter { word ->
+                val wordTarget = ContextExtractor.normalizeLanguageCode(word.targetLanguageCode)
+                val wordSource = ContextExtractor.normalizeLanguageCode(word.languageCode)
+                wordTarget == cleanNative && wordSource != cleanNative
+            }
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList(),
-        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
 
     private data class FilterAndDialogState(
         val lang: String?,
@@ -116,28 +151,30 @@ class VocabularyViewModel(
     }
 
     /**
-     * Stato UI unificato che combina parole filtrate, filtri attivi, parole in fase di modifica o eliminazione e notifiche.
+     * Stato UI unificato che combina parole filtrate, filtri attivi, lingua madre utente, parole in fase di modifica o eliminazione e notifiche.
      */
     val uiState: StateFlow<VocabularyUiState> = combine(
         savedWords,
         filterAndDialogState,
-    ) { words, fState ->
+        _userNativeLanguage,
+    ) { words, fState, nativeLang ->
         VocabularyUiState(
             savedWords = words,
             selectedLanguage = fState.lang,
             selectedPartOfSpeech = fState.pos,
+            userNativeLanguage = nativeLang,
             editingWord = fState.editWord,
             deletingWord = fState.delWord,
             successMessage = fState.msg,
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = VocabularyUiState(),
     )
 
     fun onLanguageFilterSelected(languageCode: String?) {
-        val normalized = languageCode?.ifBlank { null }?.substringBefore("-")?.lowercase()
+        val normalized = languageCode?.ifBlank { null }?.let { ContextExtractor.normalizeLanguageCode(it) }
         _selectedLanguage.value = normalized
     }
 
@@ -179,7 +216,7 @@ class VocabularyViewModel(
     }
 
     /**
-     * Salva una nuova parola aggiunta manualmente nel vocabolario utente in Room.
+     * Salva una nuova parola aggiunta manualmente nel vocabolario utente in Room, associandola alla lingua madre corrente.
      */
     fun saveManualWord(
         originalWord: String,
@@ -187,10 +224,13 @@ class VocabularyViewModel(
         contextSentence: String,
         languageCode: String,
         partOfSpeech: String,
+        targetLanguageCode: String? = null,
         onSuccess: () -> Unit = {},
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val normalizedLang = languageCode.substringBefore("-").lowercase()
+            val normalizedLang = ContextExtractor.normalizeLanguageCode(languageCode)
+            val activeNative = ContextExtractor.normalizeLanguageCode(_userNativeLanguage.value)
+            val resolvedTarget = ContextExtractor.normalizeLanguageCode(targetLanguageCode ?: activeNative)
             val categoryTag = "$normalizedLang • $partOfSpeech"
             val word = VocabularyWord(
                 originalWord = originalWord.trim(),
@@ -199,6 +239,7 @@ class VocabularyViewModel(
                 categoryTag = categoryTag,
                 languageCode = normalizedLang,
                 partOfSpeech = partOfSpeech,
+                targetLanguageCode = resolvedTarget,
                 timestamp = System.currentTimeMillis(),
             )
             repository.insertWord(word)
@@ -212,7 +253,11 @@ class VocabularyViewModel(
      */
     fun updateWord(word: VocabularyWord, onSuccess: () -> Unit = {}) {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.updateWord(word)
+            val activeNative = ContextExtractor.normalizeLanguageCode(_userNativeLanguage.value)
+            val updatedWord = word.copy(
+                targetLanguageCode = ContextExtractor.normalizeLanguageCode(word.targetLanguageCode.ifBlank { activeNative }),
+            )
+            repository.updateWord(updatedWord)
             _editingWord.value = null
             _successMessage.value = UiMessage(R.string.success_updated_word)
             onSuccess()

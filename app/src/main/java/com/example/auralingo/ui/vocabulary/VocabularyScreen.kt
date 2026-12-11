@@ -143,6 +143,7 @@ fun VocabularyScreen(
             VocabularyFilterBar(
                 selectedLanguage = uiState.selectedLanguage,
                 selectedPartOfSpeech = uiState.selectedPartOfSpeech,
+                nativeLanguageCode = uiState.userNativeLanguage,
                 onLanguageSelected = { viewModel.onLanguageFilterSelected(it) },
                 onPartOfSpeechSelected = { viewModel.onPartOfSpeechFilterSelected(it) },
                 onClearFilters = { viewModel.clearFilters() },
@@ -376,6 +377,7 @@ fun VocabularyScreen(
     if (showAddWordSheet) {
         AddWordBottomSheet(
             onDismiss = { showAddWordSheet = false },
+            nativeLanguageCode = uiState.userNativeLanguage,
             onSave = { orig, trans, ctx, lang, pos ->
                 viewModel.saveManualWord(
                     originalWord = orig,
@@ -396,6 +398,7 @@ fun VocabularyScreen(
         EditWordBottomSheet(
             wordToEdit = wordToEdit,
             onDismiss = { viewModel.onDismissEditDialog() },
+            nativeLanguageCode = uiState.userNativeLanguage,
             onSave = { updatedWord ->
                 viewModel.updateWord(updatedWord)
             },

@@ -43,6 +43,7 @@ import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextMuted
 import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
+import com.example.auralingo.ui.util.ContextExtractor
 
 /**
  * Modal Bottom Sheet per la modifica delle parole nel vocabolario personale.
@@ -54,6 +55,7 @@ fun EditWordBottomSheet(
     wordToEdit: VocabularyWord,
     onDismiss: () -> Unit,
     onSave: (updatedWord: VocabularyWord) -> Unit,
+    nativeLanguageCode: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -152,6 +154,7 @@ fun EditWordBottomSheet(
                     onLanguageSelected = { languageCode = it },
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.native_language_label),
+                    excludedLanguageCode = nativeLanguageCode,
                 )
 
                 PartOfSpeechDropdownSelector(
@@ -168,7 +171,7 @@ fun EditWordBottomSheet(
             Button(
                 onClick = {
                     if (isFormValid) {
-                        val cleanLang = languageCode.substringBefore("-").lowercase()
+                        val cleanLang = ContextExtractor.normalizeLanguageCode(languageCode)
                         val updated = wordToEdit.copy(
                             originalWord = originalWord.trim(),
                             translatedWord = translation.trim(),

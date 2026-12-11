@@ -42,6 +42,7 @@ import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextMuted
 import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
+import com.example.auralingo.ui.util.ContextExtractor
 
 /**
  * Modal Bottom Sheet per l'aggiunta manuale di parole al vocabolario.
@@ -52,13 +53,17 @@ import com.example.auralingo.ui.theme.TextSecondary
 fun AddWordBottomSheet(
     onDismiss: () -> Unit,
     onSave: (originalWord: String, translation: String, contextSentence: String, languageCode: String, partOfSpeech: String) -> Unit,
+    nativeLanguageCode: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLanguageCode)
+    val defaultSourceLang = if (ContextExtractor.normalizeLanguageCode("es") != cleanNative) "es" else "en"
 
     var originalWord by remember { mutableStateOf("") }
     var translation by remember { mutableStateOf("") }
     var contextSentence by remember { mutableStateOf("") }
-    var languageCode by remember { mutableStateOf("en") }
+    var languageCode by remember { mutableStateOf(defaultSourceLang) }
     var partOfSpeech by remember { mutableStateOf("noun") }
 
     val isFormValid = originalWord.isNotBlank() && translation.isNotBlank()
@@ -150,6 +155,7 @@ fun AddWordBottomSheet(
                     onLanguageSelected = { languageCode = it },
                     modifier = Modifier.weight(1f),
                     label = stringResource(R.string.native_language_label),
+                    excludedLanguageCode = nativeLanguageCode,
                 )
 
                 PartOfSpeechDropdownSelector(
