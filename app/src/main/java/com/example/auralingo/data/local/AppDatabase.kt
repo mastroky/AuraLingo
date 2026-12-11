@@ -9,9 +9,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Main Room database for AuraLingo.
- * Version 3: Supports multi-language partitioning, part of speech categories, and database indices.
+ * Version 4: Supports multi-language partitioning, part of speech categories, native target language filtering, and indices.
  */
-@Database(entities = [VocabularyWord::class], version = 3, exportSchema = false)
+@Database(entities = [VocabularyWord::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun vocabularyDao(): VocabularyDao
@@ -56,6 +56,17 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
+         * Migration from database version 3 to 4:
+         * Adds 'target_language_code' column and index to vocabulary_words.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE vocabulary_words ADD COLUMN target_language_code TEXT NOT NULL DEFAULT 'en'")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocabulary_words_target_language_code` ON `vocabulary_words` (`target_language_code`)")
+            }
+        }
+
+        /**
          * Creates an isolated AppDatabase instance dedicated to a specific user ID ("auralingo_vocab_<userId>.db").
          */
         fun createDatabaseForUser(context: Context, userId: Long): AppDatabase {
@@ -65,7 +76,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 dbName,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration()
                 .build()
         }
@@ -80,7 +91,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "auralingo.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_1_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }

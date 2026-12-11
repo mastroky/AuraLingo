@@ -66,6 +66,7 @@ class VocabularyRepository(
             contextSentence = word.contextSentence.trim(),
             languageCode = normalizeLanguageCode(word.languageCode),
             partOfSpeech = normalizePartOfSpeech(word.partOfSpeech),
+            targetLanguageCode = normalizeLanguageCode(word.targetLanguageCode),
         )
 
         try {
@@ -101,6 +102,7 @@ class VocabularyRepository(
             contextSentence = word.contextSentence.trim(),
             languageCode = normalizeLanguageCode(word.languageCode),
             partOfSpeech = normalizePartOfSpeech(word.partOfSpeech),
+            targetLanguageCode = normalizeLanguageCode(word.targetLanguageCode),
         )
 
         try {

@@ -1,7 +1,7 @@
 package com.example.auralingo.ui.util
 
 /**
- * Utility per la sanificazione dei token di testo, pulizia traduzioni ed estrazione della frase di contesto delimitata.
+ * Utility per la sanificazione dei token di testo, pulizia traduzioni, normalizzazione linguistica ed estrazione del contesto.
  */
 object ContextExtractor {
 
@@ -24,6 +24,34 @@ object ContextExtractor {
         }
 
         return if (start <= end) trimmed.substring(start, end + 1) else ""
+    }
+
+    /**
+     * Normalizza qualsiasi codice lingua (es. ISO "fr", BCP-47 "fr-FR" o nomi localizzati "Français", "French")
+     * nel codice canonico a 2 lettere minuscole ("en", "es", "it", "fr", "de").
+     */
+    fun normalizeLanguageCode(code: String?): String {
+        if (code.isNullOrBlank()) return "en"
+        val trimmed = code.trim().lowercase()
+        val iso = trimmed.substringBefore("-").substringBefore("_").trim()
+
+        return when (iso) {
+            "en", "english" -> "en"
+            "es", "spanish", "español" -> "es"
+            "it", "italian", "italiano" -> "it"
+            "fr", "french", "français" -> "fr"
+            "de", "german", "deutsch" -> "de"
+            else -> {
+                when {
+                    trimmed.contains("eng") -> "en"
+                    trimmed.contains("spa") || trimmed.contains("esp") -> "es"
+                    trimmed.contains("ita") -> "it"
+                    trimmed.contains("fre") || trimmed.contains("fra") -> "fr"
+                    trimmed.contains("ger") || trimmed.contains("deu") -> "de"
+                    else -> "en"
+                }
+            }
+        }
     }
 
     /**
