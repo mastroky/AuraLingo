@@ -211,6 +211,7 @@ fun ReviewScreen(
                                 VocabularyFilterBar(
                                     selectedLanguage = uiState.selectedLanguage,
                                     selectedPartOfSpeech = uiState.selectedPartOfSpeech,
+                                    nativeLanguageCode = uiState.userNativeLanguage,
                                     onLanguageSelected = { viewModel.onLanguageFilterSelected(it) },
                                     onPartOfSpeechSelected = { viewModel.onPartOfSpeechFilterSelected(it) },
                                     onClearFilters = { viewModel.clearFilters() },

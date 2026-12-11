@@ -36,10 +36,11 @@ import com.example.auralingo.ui.theme.NeonViolet
 import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
+import com.example.auralingo.ui.util.ContextExtractor
 
 /**
  * Reusable Material 3 Filter Bar component for filtering vocabulary words by Language and Part of Speech.
- * Features high-contrast Cyber-Violet styling, clear checkmark states, and scrollable filter rows.
+ * Automatically excludes the active user's native language from the source language filter options.
  */
 @Composable
 fun VocabularyFilterBar(
@@ -48,10 +49,11 @@ fun VocabularyFilterBar(
     onLanguageSelected: (String?) -> Unit,
     onPartOfSpeechSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    nativeLanguageCode: String? = null,
     onClearFilters: (() -> Unit)? = null,
 ) {
     val allLabel = stringResource(R.string.filter_all)
-    val languages = listOf(
+    val rawLanguages = listOf(
         null to allLabel,
         "es" to "Español 🇪🇸",
         "en" to "English 🇺🇸",
@@ -59,6 +61,11 @@ fun VocabularyFilterBar(
         "fr" to "Français 🇫🇷",
         "de" to "Deutsch 🇩🇪",
     )
+
+    val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLanguageCode)
+    val languages = rawLanguages.filter { (code, _) ->
+        code == null || ContextExtractor.normalizeLanguageCode(code) != cleanNative
+    }
 
     val partsOfSpeech = listOf(
         null to allLabel,

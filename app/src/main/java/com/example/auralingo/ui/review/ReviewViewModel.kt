@@ -3,16 +3,18 @@ package com.example.auralingo.ui.review
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.auralingo.data.auth.AuthRepository
 import com.example.auralingo.data.local.VocabularyWord
 import com.example.auralingo.data.repository.VocabularyRepository
+import com.example.auralingo.ui.util.ContextExtractor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,6 +33,7 @@ data class FlashcardUiState(
     val toReviewCount: Int = 0,
     val selectedLanguage: String? = null,
     val selectedPartOfSpeech: String? = null,
+    val userNativeLanguage: String = "en",
     val availableDeckCount: Int = 0,
 ) {
     val currentCard: VocabularyWord?
@@ -49,6 +52,7 @@ data class FlashcardUiState(
 class ReviewViewModel(
     application: Application,
     private val repository: VocabularyRepository,
+    private val authRepository: AuthRepository,
 ) : AndroidViewModel(application) {
 
     /**
@@ -57,6 +61,7 @@ class ReviewViewModel(
     constructor(application: Application, userId: Long) : this(
         application = application,
         repository = VocabularyRepository(context = application, ownerUserId = userId),
+        authRepository = AuthRepository.getInstance(application),
     )
 
     /**
@@ -65,6 +70,7 @@ class ReviewViewModel(
     constructor(application: Application) : this(
         application = application,
         repository = VocabularyRepository(application),
+        authRepository = AuthRepository.getInstance(application),
     )
 
     private val _selectedLanguage = MutableStateFlow<String?>(null)
@@ -72,6 +78,9 @@ class ReviewViewModel(
 
     private val _selectedPartOfSpeech = MutableStateFlow<String?>(null)
     val selectedPartOfSpeech: StateFlow<String?> = _selectedPartOfSpeech.asStateFlow()
+
+    private val _userNativeLanguage = MutableStateFlow("en")
+    val userNativeLanguage: StateFlow<String> = _userNativeLanguage.asStateFlow()
 
     private val _isReversed = MutableStateFlow(false)
     val isReversed: StateFlow<Boolean> = _isReversed.asStateFlow()
@@ -85,31 +94,50 @@ class ReviewViewModel(
     private val _isLoading = MutableStateFlow(true)
 
     /**
-     * Reactively filtered list of vocabulary words for active recall training matching current filters.
+     * Reactively filtered list of vocabulary words matching current filters and target native language.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val reviewWords: StateFlow<List<VocabularyWord>> = combine(
         _selectedLanguage,
         _selectedPartOfSpeech,
-    ) { lang, pos -> Pair(lang, pos) }
-        .flatMapLatest { (lang, pos) ->
-            repository.getFilteredWords(lang, pos)
+        _userNativeLanguage,
+    ) { lang, pos, nativeLang ->
+        Triple(lang, pos, nativeLang)
+    }.flatMapLatest { (lang, pos, nativeLang) ->
+        repository.getFilteredWords(lang, pos).map { wordList ->
+            val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLang)
+            wordList.filter { word ->
+                val wordTarget = ContextExtractor.normalizeLanguageCode(word.targetLanguageCode)
+                val wordSource = ContextExtractor.normalizeLanguageCode(word.languageCode)
+                wordTarget == cleanNative && wordSource != cleanNative
+            }
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList(),
-        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList(),
+    )
 
     init {
-        // Collect reactive review words flow and initialize session deck when data arrives from Room DB
+        // Observe active user profile for target native language
+        viewModelScope.launch {
+            authRepository.getCurrentUserFlow().collect { profile ->
+                val nativeLang = profile?.nativeLanguageCode?.ifBlank { "en" } ?: "en"
+                val cleanNative = ContextExtractor.normalizeLanguageCode(nativeLang)
+                if (_userNativeLanguage.value != cleanNative) {
+                    _userNativeLanguage.value = cleanNative
+                    val currentFilter = _selectedLanguage.value
+                    if (currentFilter != null && ContextExtractor.normalizeLanguageCode(currentFilter) == cleanNative) {
+                        _selectedLanguage.value = null
+                    }
+                }
+            }
+        }
+
+        // Collect reactive review words flow and re-initialize session deck when words or native language change
         viewModelScope.launch {
             reviewWords.collect { words ->
-                if (_sessionQueue.value.isEmpty() && !_isSessionComplete.value && words.isNotEmpty()) {
-                    startNewSession(words)
-                } else if (words.isEmpty()) {
-                    _isLoading.value = false
-                }
+                startNewSession(words)
             }
         }
     }
@@ -152,7 +180,8 @@ class ReviewViewModel(
         baseSessionState,
         filterMetrics,
         sessionMetrics,
-    ) { base, filter, session ->
+        _userNativeLanguage,
+    ) { base, filter, session, nativeLang ->
         val safeIndex = if (base.queue.isNotEmpty()) base.index.coerceIn(0, base.queue.size - 1) else 0
         FlashcardUiState(
             sessionQueue = base.queue,
@@ -164,13 +193,14 @@ class ReviewViewModel(
             toReviewCount = session.toReview,
             selectedLanguage = filter.lang,
             selectedPartOfSpeech = filter.pos,
+            userNativeLanguage = nativeLang,
             availableDeckCount = filter.availableCount,
         )
     }.combine(_isReversed) { state, reversed ->
         state.copy(isReversed = reversed)
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = FlashcardUiState(isLoading = true),
     )
 
@@ -233,7 +263,7 @@ class ReviewViewModel(
      */
     fun restartSession() {
         viewModelScope.launch {
-            val words = repository.getFilteredWords(_selectedLanguage.value, _selectedPartOfSpeech.value).first()
+            val words = reviewWords.value
             startNewSession(words)
         }
     }
@@ -242,7 +272,7 @@ class ReviewViewModel(
      * Reactively updates language filter and reloads deck.
      */
     fun onLanguageFilterSelected(languageCode: String?) {
-        val normalized = languageCode?.ifBlank { null }?.substringBefore("-")?.lowercase()
+        val normalized = languageCode?.ifBlank { null }?.let { ContextExtractor.normalizeLanguageCode(it) }
         _selectedLanguage.value = normalized
         applyFiltersAndRestart()
     }
@@ -282,7 +312,7 @@ class ReviewViewModel(
     private fun applyFiltersAndRestart() {
         viewModelScope.launch {
             _isLoading.value = true
-            val filteredList = repository.getFilteredWords(_selectedLanguage.value, _selectedPartOfSpeech.value).first()
+            val filteredList = reviewWords.value
             startNewSession(filteredList)
         }
     }

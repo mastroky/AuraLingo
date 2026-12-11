@@ -27,6 +27,7 @@ import com.example.auralingo.ui.theme.NeonViolet
 import com.example.auralingo.ui.theme.SlateVioletSurface
 import com.example.auralingo.ui.theme.TextPrimary
 import com.example.auralingo.ui.theme.TextSecondary
+import com.example.auralingo.ui.util.ContextExtractor
 
 /**
  * Modello dati per le opzioni di lingua supportate dal selettore.
@@ -49,7 +50,7 @@ val SupportedLanguageItems = listOf(
 )
 
 /**
- * Componente M3 Dropdown Selettore Lingua riutilizzabile.
+ * Componente M3 Dropdown Selettore Lingua riutilizzabile, che esclude facoltativamente la lingua madre dell'utente.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,12 +59,22 @@ fun LanguageDropdownSelector(
     onLanguageSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     label: String = "Language",
+    excludedLanguageCode: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    // Trova l'elemento della lingua corrente in base al codice BCP-47 (es. "es-ES")
-    val currentSelected = SupportedLanguageItems.find { it.code.equals(selectedLanguageCode, ignoreCase = true) }
-        ?: SupportedLanguageItems.first()
+    val cleanExcluded = ContextExtractor.normalizeLanguageCode(excludedLanguageCode)
+    val availableLanguages = if (!excludedLanguageCode.isNullOrBlank()) {
+        SupportedLanguageItems.filter {
+            ContextExtractor.normalizeLanguageCode(it.code) != cleanExcluded
+        }
+    } else {
+        SupportedLanguageItems
+    }
+
+    val currentSelected = availableLanguages.find {
+        ContextExtractor.normalizeLanguageCode(it.code) == ContextExtractor.normalizeLanguageCode(selectedLanguageCode)
+    } ?: availableLanguages.firstOrNull() ?: SupportedLanguageItems.first()
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -102,7 +113,7 @@ fun LanguageDropdownSelector(
                 .background(SlateVioletSurface)
                 .border(1.dp, CardBorder, RoundedCornerShape(8.dp)),
         ) {
-            SupportedLanguageItems.forEach { language ->
+            availableLanguages.forEach { language ->
                 val isSelected = language.code.equals(currentSelected.code, ignoreCase = true)
                 DropdownMenuItem(
                     text = {
